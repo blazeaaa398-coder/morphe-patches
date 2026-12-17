@@ -43,3 +43,7 @@
   0.16h -> 0.34h, chromatic split 1.45/0.55, saturation x1.30,
   specular + edge glow in shader. Fail-open unchanged.
 - Local rendering only: no network, clipboard, identifiers or permissions.
+
+## v2.6.5 (2026-12-18) — YouTube glass reverted to v2.6.3
+
+Bos judged the stronger v2.6.4 Instagram-style pill worse and asked to revert. GlassCapsuleDrawable, YouTubeGlassNavigationBar and Settings restored byte-for-byte from v2.6.3 (bd5f54c8): moderate edge refraction, blur tint dark 0.26 / light 0.36, Round default as in v2.6.3. Local rendering only, no network/trackers/data added.

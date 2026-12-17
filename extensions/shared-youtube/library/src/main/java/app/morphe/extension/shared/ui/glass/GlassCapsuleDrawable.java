@@ -165,23 +165,20 @@ public final class GlassCapsuleDrawable extends Drawable {
             "half4 main(float2 p) {\n" +
             "    float d = sd(p);\n" +
             "    float t = clamp(1.0 + d / bezel, 0.0, 1.0);\n" +
-            "    float bend = pow(t, 1.4);\n" +
+            "    float bend = t * t * (3.0 - 2.0 * t);\n" +
             "    float e = 1.5;\n" +
             "    float2 g = float2(sd(p + float2(e, 0.0)) - sd(p - float2(e, 0.0)),\n" +
             "                      sd(p + float2(0.0, e)) - sd(p - float2(0.0, e)));\n" +
             "    float gl = length(g);\n" +
             "    g = gl > 0.001 ? g / gl : float2(0.0, -1.0);\n" +
             "    float2 offset = -g * bend * strength;\n" +
-            "    float2 pr = clamp(p + offset * 1.45, float2(0.0), size);\n" +
+            "    float2 pr = clamp(p + offset * 1.18, float2(0.0), size);\n" +
             "    float2 pg = clamp(p + offset, float2(0.0), size);\n" +
-            "    float2 pb = clamp(p + offset * 0.55, float2(0.0), size);\n" +
+            "    float2 pb = clamp(p + offset * 0.82, float2(0.0), size);\n" +
             "    half4 col = half4(content.eval(pr).r, content.eval(pg).g,\n" +
             "                      content.eval(pb).b, content.eval(pg).a);\n" +
-            "    half lum = dot(col.rgb, half3(0.299, 0.587, 0.114));\n" +
-            "    col.rgb = clamp(half3(lum) + (col.rgb - half3(lum)) * half(1.30), half3(0.0), half3(1.0));\n" +
-            "    float spec = pow(t, 2.0) * (0.30 - 0.20 * g.y);\n" +
-            "    float glow = exp(-abs(d) / max(bezel * 0.18, 1.0)) * 0.22;\n" +
-            "    col.rgb += half3(spec + glow);\n" +
+            "    float spec = pow(t, 3.0) * (0.10 - 0.07 * g.y);\n" +
+            "    col.rgb += half3(spec);\n" +
             "    return col;\n" +
             "}\n";
 
@@ -197,7 +194,7 @@ public final class GlassCapsuleDrawable extends Drawable {
     /**
      * The rim of the capsule, lit from outside, and the dark line inside it, which give the glass its thickness.
      */
-    private static final float RIM_WIDTH = Dim.dp(2f);
+    private static final float RIM_WIDTH = Dim.dp(1.5f);
     private static final float BEVEL_WIDTH = Dim.dp1;
 
     /**
@@ -460,40 +457,40 @@ public final class GlassCapsuleDrawable extends Drawable {
         } else switch (newStyle) {
             case STYLE_DARK_PLAYER -> {
                 // The player is always dark, whatever the app theme.
-                fillColor = withAlpha(Color.BLACK, scaledAlpha(0.22f));
+                fillColor = withAlpha(Color.BLACK, scaledAlpha(0.45f));
                 sheenTopColor = withAlpha(Color.WHITE, 0.06f);
                 strokeTopColor = withAlpha(Color.WHITE, 0.20f * rimScale);
                 strokeBottomColor = withAlpha(Color.WHITE, 0.05f * rimScale);
-                rimEndColor = withAlpha(Color.WHITE, 0.85f * rimScale);
+                rimEndColor = withAlpha(Color.WHITE, 0.45f * rimScale);
                 rimMiddleColor = withAlpha(Color.WHITE, 0.10f * rimScale);
                 bevelPaint.setColor(withAlpha(Color.BLACK, 0.35f * rimScale));
-                indicatorPaint.setColor(withAlpha(Color.WHITE, 0.30f));
+                indicatorPaint.setColor(withAlpha(Color.WHITE, 0.15f));
                 shadowAlpha = Math.round(0.10f * 255);
             }
             case STYLE_DARK -> {
                 final int background = ThemeUtils.getAppBackgroundColor();
                 fillColor = lightTint
-                        ? withAlpha(Color.WHITE, scaledAlpha(0.16f))
-                        : withAlpha(blend(background, 0.14f), scaledAlpha(0.22f));
+                        ? withAlpha(Color.WHITE, scaledAlpha(0.30f))
+                        : withAlpha(blend(background, 0.14f), scaledAlpha(0.50f));
                 sheenTopColor = withAlpha(Color.WHITE, lightTint ? 0.16f : 0.10f);
-                strokeTopColor = withAlpha(Color.WHITE, 0.60f * rimScale);
+                strokeTopColor = withAlpha(Color.WHITE, 0.30f * rimScale);
                 strokeBottomColor = withAlpha(Color.WHITE, 0.06f * rimScale);
-                rimEndColor = withAlpha(Color.WHITE, 0.90f * rimScale);
-                rimMiddleColor = withAlpha(Color.WHITE, 0.32f * rimScale);
+                rimEndColor = withAlpha(Color.WHITE, 0.50f * rimScale);
+                rimMiddleColor = withAlpha(Color.WHITE, 0.12f * rimScale);
                 bevelPaint.setColor(withAlpha(Color.BLACK, 0.35f * rimScale));
-                indicatorPaint.setColor(withAlpha(Color.WHITE, 0.30f));
+                indicatorPaint.setColor(withAlpha(Color.WHITE, 0.15f));
                 shadowAlpha = Math.round(0.10f * 255);
             }
             default -> {
                 final int background = ThemeUtils.getAppBackgroundColor();
-                fillColor = withAlpha(blend(background, 0.6f), scaledAlpha(0.26f));
+                fillColor = withAlpha(blend(background, 0.6f), scaledAlpha(0.50f));
                 sheenTopColor = withAlpha(Color.WHITE, 0.35f);
                 strokeTopColor = withAlpha(Color.WHITE, 0.95f * rimScale);
                 strokeBottomColor = withAlpha(Color.BLACK, 0.07f * rimScale);
                 rimEndColor = withAlpha(Color.WHITE, 0.95f * rimScale);
                 rimMiddleColor = withAlpha(Color.WHITE, 0.50f * rimScale);
                 bevelPaint.setColor(withAlpha(Color.BLACK, 0.08f * rimScale));
-                indicatorPaint.setColor(withAlpha(Color.BLACK, 0.14f));
+                indicatorPaint.setColor(withAlpha(Color.BLACK, 0.08f));
                 shadowAlpha = Math.round(0.05f * 255);
             }
         }
@@ -709,8 +706,8 @@ public final class GlassCapsuleDrawable extends Drawable {
             }
             refractionShader.setFloatUniform("size", width, height);
             refractionShader.setFloatUniform("radius", Math.min(radius, height / 2f));
-            refractionShader.setFloatUniform("bezel", Math.max(6f, height * 0.58f));
-            refractionShader.setFloatUniform("strength", height * 0.34f);
+            refractionShader.setFloatUniform("bezel", Math.max(6f, height * 0.42f));
+            refractionShader.setFloatUniform("strength", height * 0.16f);
             refractionNode.setRenderEffect(
                     RenderEffect.createRuntimeShaderEffect(refractionShader, "content"));
             refractionNode.setPosition(Math.round(capsule.left), Math.round(capsule.top),
