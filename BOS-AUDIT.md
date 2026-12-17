@@ -14,3 +14,12 @@
   spoofing/signature bypass and debugging patches are opt-in (default off),
   as are their in-app master settings. No features removed. Privacy
   protections (hide ads, disable trackers) and local UI patches stay on.
+
+- Privacy defaults pass 2 (v2.6.2, 2026-12-17): `GmsCore support`
+  stays opt-in (default off for YouTube and YouTube Music), so by
+  default nothing contacts GitHub for MicroG. Even when the patch is
+  selected, the automatic MicroG update check (which fetched
+  raw.githubusercontent.com/MorpheApp/MicroG-RE on launch) now only
+  runs if the new `Check for MicroG updates` switch in MicroG
+  settings is turned on; it starts off. The About-screen fetch is
+  unchanged: it only runs when the user taps there.

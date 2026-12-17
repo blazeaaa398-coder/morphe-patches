@@ -117,6 +117,8 @@ public class SharedYouTubeSettings extends BaseSettings {
 
     // MicroG
     public static final BooleanSetting GMS_CORE_REMOTE_AUTH = new BooleanSetting("morphe_gms_core_remote_auth", FALSE, true);
+    // BOS privacy: the automatic MicroG update check contacts GitHub, so it is opt-in (off by default).
+    public static final BooleanSetting GMS_CORE_UPDATE_CHECK = new BooleanSetting("morphe_gms_core_update_check", FALSE, true);
 
     // Spoof video streams
     public static final BooleanSetting SPOOF_VIDEO_STREAMS = new BooleanSetting("morphe_spoof_video_streams", FALSE, true, "morphe_spoof_video_streams_user_dialog_message");

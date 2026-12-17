@@ -637,6 +637,10 @@ fun gmsCoreSupportResourcePatch(
                     ),
                     SwitchPreference("morphe_gms_core_battery_optimization_dialog"),
                     SwitchPreference(
+                        key = "morphe_gms_core_update_check",
+                        summary = true
+                    ),
+                    SwitchPreference(
                         key = "morphe_gms_core_remote_auth",
                         tag = "app.morphe.extension.shared.settings.preference.GmsCoreRemoteAuthSwitchPreference",
                         summary = true

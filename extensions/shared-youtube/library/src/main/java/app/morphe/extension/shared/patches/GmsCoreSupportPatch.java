@@ -15,6 +15,7 @@ package app.morphe.extension.shared.patches;
 import static app.morphe.extension.shared.StringRef.str;
 import static app.morphe.extension.shared.settings.SharedYouTubeSettings.GMS_CORE_IGNORED_CONFLICTS;
 import static app.morphe.extension.shared.settings.SharedYouTubeSettings.GMS_CORE_REMOTE_AUTH;
+import static app.morphe.extension.shared.settings.SharedYouTubeSettings.GMS_CORE_UPDATE_CHECK;
 import static app.morphe.extension.shared.settings.SharedYouTubeSettings.GMS_CORE_UPDATE_DIALOG_LAST_SHOWN;
 
 import android.annotation.SuppressLint;
@@ -399,7 +400,9 @@ public class GmsCoreSupportPatch {
 
             // Check if GmsCore is outdated. An installation signed by a different key cannot be
             // updated by installing a MicroG-RE release, so it is not asked to update.
-            if (officialGmsCoreInstalled) {
+            // BOS privacy: the check fetches the latest MicroG-RE version from GitHub, so it only
+            // runs when the user turned it on (MicroG settings, off by default).
+            if (officialGmsCoreInstalled && GMS_CORE_UPDATE_CHECK.get()) {
                 checkForMicroGUpdate(context);
             }
 
