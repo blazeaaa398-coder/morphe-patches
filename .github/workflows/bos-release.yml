@@ -1,0 +1,33 @@
+name: BOS Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  packages: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build patches bundle
+        run: |
+          chmod +x gradlew
+          ./gradlew :patches:buildAndroid generatePatchesList --no-daemon
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep -E '^version[[:space:]]*=' gradle.properties | head -1 | cut -d= -f2 | tr -d ' ')
+          MPP=$(ls patches/build/libs/patches-*.mpp | grep -v sources | grep -v javadoc | head -1)
+          echo "version=$VERSION mpp=$MPP"
+          test -n "$MPP"
+          gh release create "v$VERSION" "$MPP" patches-list.json \
+            --title "BOS v$VERSION" \
+            --notes "BOS fork build of v$VERSION with security/privacy fixes. See BOS-AUDIT.md / BOS-SECURITY.md if present." \
+            || gh release upload "v$VERSION" "$MPP" patches-list.json --clobber
