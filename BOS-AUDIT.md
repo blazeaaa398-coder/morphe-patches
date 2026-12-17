@@ -23,3 +23,13 @@
   runs if the new `Check for MicroG updates` switch in MicroG
   settings is turned on; it starts off. The About-screen fetch is
   unchanged: it only runs when the user taps there.
+
+## BOS v2.6.3 — YouTube glass refraction (2026-12-17)
+- GlassCapsuleDrawable: backdrop (app blurred background or host backdrop) is
+  recorded into a RenderNode and drawn through an AGSL RuntimeShader that bends
+  the blurred content near the capsule edge, splits red/blue slightly and adds
+  a specular rim — liquid glass like the Instagram bar. Android 13+ only,
+  fail-open: any shader/node failure latches off and the backdrop draws plain.
+- YouTube blur tint lightened (dark 0.40 -> 0.26, light 0.50 -> 0.36 max alpha)
+  so more of the blurred content shows.
+- Local rendering only: no network, clipboard, identifiers or permissions added.

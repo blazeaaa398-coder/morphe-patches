@@ -154,8 +154,8 @@ public final class YouTubeGlassNavigationBar {
     /**
      * The most alpha of the tint the app draws over its blurred background.
      */
-    private static final float LIGHT_BLUR_TINT_ALPHA = 0.50f;
-    private static final float DARK_BLUR_TINT_ALPHA = 0.40f;
+    private static final float LIGHT_BLUR_TINT_ALPHA = 0.36f;
+    private static final float DARK_BLUR_TINT_ALPHA = 0.26f;
 
     /**
      * How opaque the glass is, from the opacity slider. Every alpha is scaled by it: 50 keeps the

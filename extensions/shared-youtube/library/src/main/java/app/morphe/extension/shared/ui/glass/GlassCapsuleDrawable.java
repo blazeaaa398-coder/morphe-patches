@@ -19,7 +19,12 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.RecordingCanvas;
+import android.graphics.RenderEffect;
+import android.graphics.RenderNode;
+import android.graphics.RuntimeShader;
 import android.graphics.Shader;
+import android.os.Build;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
@@ -138,6 +143,48 @@ public final class GlassCapsuleDrawable extends Drawable {
     private static final int STYLE_DARK_PLAYER = 2;
 
     private static final int SHADOW_LAYERS = 3;
+
+    /**
+     * BOS: liquid-glass edge refraction over the blurred backdrop, like the Instagram
+     * glass bar. The backdrop is recorded into a node and drawn through an AGSL shader
+     * that bends the blurred content near the capsule edge, splits red/blue slightly
+     * there and adds a specular rim. Android 13+ only; any failure latches off and
+     * the backdrop is drawn plain, as before. Local rendering only.
+     */
+    private static final String REFRACTION_SHADER =
+            "uniform shader content;\n" +
+            "uniform float2 size;\n" +
+            "uniform float radius;\n" +
+            "uniform float bezel;\n" +
+            "uniform float strength;\n" +
+            "float sd(float2 p) {\n" +
+            "    float2 c = size * 0.5;\n" +
+            "    float2 q = abs(p - c) - (c - radius);\n" +
+            "    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;\n" +
+            "}\n" +
+            "half4 main(float2 p) {\n" +
+            "    float d = sd(p);\n" +
+            "    float t = clamp(1.0 + d / bezel, 0.0, 1.0);\n" +
+            "    float bend = t * t * (3.0 - 2.0 * t);\n" +
+            "    float e = 1.5;\n" +
+            "    float2 g = float2(sd(p + float2(e, 0.0)) - sd(p - float2(e, 0.0)),\n" +
+            "                      sd(p + float2(0.0, e)) - sd(p - float2(0.0, e)));\n" +
+            "    float gl = length(g);\n" +
+            "    g = gl > 0.001 ? g / gl : float2(0.0, -1.0);\n" +
+            "    float2 offset = -g * bend * strength;\n" +
+            "    float2 pr = clamp(p + offset * 1.18, float2(0.0), size);\n" +
+            "    float2 pg = clamp(p + offset, float2(0.0), size);\n" +
+            "    float2 pb = clamp(p + offset * 0.82, float2(0.0), size);\n" +
+            "    half4 col = half4(content.eval(pr).r, content.eval(pg).g,\n" +
+            "                      content.eval(pb).b, content.eval(pg).a);\n" +
+            "    float spec = pow(t, 3.0) * (0.10 - 0.07 * g.y);\n" +
+            "    col.rgb += half3(spec);\n" +
+            "    return col;\n" +
+            "}\n";
+
+    private RenderNode refractionNode;
+    private RuntimeShader refractionShader;
+    private boolean refractionFailed;
 
     private static final long INDICATOR_ANIMATION_MILLISECONDS = 200;
 
@@ -588,7 +635,9 @@ public final class GlassCapsuleDrawable extends Drawable {
                 final int saveCount = canvas.save();
                 try {
                     canvas.clipPath(capsulePath);
-                    appBackground.draw(canvas);
+                    if (!drawRefracted(canvas, radius, () -> appBackground.draw(canvas))) {
+                        appBackground.draw(canvas);
+                    }
                 } catch (Exception ex) {
                     // The background of the app may expect to be drawn by the bar itself.
                     Logger.printException(() -> "Glass navigation bar app background failure", ex);
@@ -601,7 +650,9 @@ public final class GlassCapsuleDrawable extends Drawable {
                 final int saveCount = canvas.save();
                 try {
                     canvas.clipPath(capsulePath);
-                    host.drawBackdrop(canvas);
+                    if (!drawRefracted(canvas, radius, () -> host.drawBackdrop(canvas))) {
+                        host.drawBackdrop(canvas);
+                    }
                 } finally {
                     canvas.restoreToCount(saveCount);
                 }
@@ -631,6 +682,50 @@ public final class GlassCapsuleDrawable extends Drawable {
             canvas.drawRoundRect(scratch, rimRadius, rimRadius, strokePaint);
         } catch (Exception ex) {
             Logger.printException(() -> "Glass navigation bar draw failure", ex);
+        }
+    }
+
+    /**
+     * BOS: draws the backdrop through the refraction shader. The backdrop content is
+     * recorded into a node the size of the capsule, in bar coordinates, then drawn
+     * with the shader as a render effect. Returns false (and latches off) on any
+     * failure or below Android 13, so the caller draws the backdrop plain.
+     */
+    private boolean drawRefracted(Canvas canvas, float radius, Runnable drawContent) {
+        if (refractionFailed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || !canvas.isHardwareAccelerated()) {
+            return false;
+        }
+        try {
+            final int width = Math.round(capsule.width());
+            final int height = Math.round(capsule.height());
+            if (width <= 0 || height <= 0) return false;
+            if (refractionNode == null) {
+                refractionNode = new RenderNode("BosGlassRefraction");
+                refractionShader = new RuntimeShader(REFRACTION_SHADER);
+            }
+            refractionShader.setFloatUniform("size", width, height);
+            refractionShader.setFloatUniform("radius", Math.min(radius, height / 2f));
+            refractionShader.setFloatUniform("bezel", Math.max(6f, height * 0.42f));
+            refractionShader.setFloatUniform("strength", height * 0.16f);
+            refractionNode.setRenderEffect(
+                    RenderEffect.createRuntimeShaderEffect(refractionShader, "content"));
+            refractionNode.setPosition(Math.round(capsule.left), Math.round(capsule.top),
+                    Math.round(capsule.right), Math.round(capsule.bottom));
+            RecordingCanvas recording = refractionNode.beginRecording(width, height);
+            try {
+                recording.translate(-capsule.left, -capsule.top);
+                drawContent.run();
+            } finally {
+                refractionNode.endRecording();
+            }
+            canvas.drawRenderNode(refractionNode);
+            return true;
+        } catch (Throwable ex) {
+            refractionFailed = true;
+            Logger.printException(() -> "Glass refraction failure, plain backdrop from now on",
+                    ex instanceof Exception e ? e : new Exception(ex));
+            return false;
         }
     }
 
