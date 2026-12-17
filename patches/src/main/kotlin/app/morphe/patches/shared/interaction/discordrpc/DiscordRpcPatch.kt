@@ -45,7 +45,9 @@ internal fun discordRpcPatch(
     block: PatchDefinition.() -> Unit,
 ) = patch(
     name = "Discord Rich Presence",
-    description = "Adds an option to show the playing song or video on your Discord profile."
+    description = "Adds an option to show the playing song or video on your Discord profile.",
+    // BOS fork: external presence sender is opt-in, never selected by default.
+    default = false
 ) {
     block()
 
