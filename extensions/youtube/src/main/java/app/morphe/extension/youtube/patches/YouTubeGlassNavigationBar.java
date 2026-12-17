@@ -112,7 +112,7 @@ public final class YouTubeGlassNavigationBar {
      * The least room between the bottom of the capsule and the bottom of the bar,
      * so the capsule floats above the bottom of the screen.
      */
-    private static final int FLOATING_ROOM = Dim.dp10;
+    private static final int FLOATING_ROOM = Dim.dp(14);
 
     /**
      * The least room between the ends of the capsule and the edges of the screen.
@@ -154,8 +154,8 @@ public final class YouTubeGlassNavigationBar {
     /**
      * The most alpha of the tint the app draws over its blurred background.
      */
-    private static final float LIGHT_BLUR_TINT_ALPHA = 0.36f;
-    private static final float DARK_BLUR_TINT_ALPHA = 0.26f;
+    private static final float LIGHT_BLUR_TINT_ALPHA = 0.16f;
+    private static final float DARK_BLUR_TINT_ALPHA = 0.10f;
 
     /**
      * How opaque the glass is, from the opacity slider. Every alpha is scaled by it: 50 keeps the
