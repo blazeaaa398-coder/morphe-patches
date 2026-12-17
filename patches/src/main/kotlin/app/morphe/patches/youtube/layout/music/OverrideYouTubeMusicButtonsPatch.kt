@@ -59,6 +59,7 @@ private val overrideYouTubeMusicManifestPatch = patch {
 
 val overrideYouTubeMusicButtonsPatch = patch(
     name = "Override YouTube Music buttons",
+    default = false,
     description = "Overrides YouTube Music buttons to open Morphe Music or any compatible third-party client.",
 ) {
     dependsOn(settingsPatch, overrideYouTubeMusicManifestPatch)

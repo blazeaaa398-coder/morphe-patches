@@ -34,6 +34,7 @@ private const val EXTENSION_CLASS =
 @Suppress("unused")
 val animatedArtworkPatch = patch(
     name = "Animated artwork",
+    default = false,
     description = "Adds options to show the animated artwork of Spotify (Canvas), " +
             "Apple Music and Yandex Music (video shots) in the player, " +
             "and to show the player action buttons with a glass style."

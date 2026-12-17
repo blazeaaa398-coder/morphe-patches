@@ -82,6 +82,7 @@ private const val SUBTITLE_FIELD_NAME = "h"
  */
 val androidAutoPatch = patch(
     name = "Android Auto",
+    default = false,
     description = "Bypasses certificate checks and restores YouTube Music Home recommendations, Library collections, and podcasts in Android Auto.",
 ) {
     dependsOn(

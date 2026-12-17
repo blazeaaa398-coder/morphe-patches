@@ -30,6 +30,7 @@ fun baseSpoofAppVersionPatch(
     executeBlock: () -> Unit = {}
 ) = patch(
     name = "Spoof app version",
+    default = false,
     description = "Adds an option to trick the app into thinking you are running an older version."
 ) {
     block()

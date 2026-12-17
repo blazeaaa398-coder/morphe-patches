@@ -76,6 +76,7 @@ private fun loadParamsMap(fields: List<FieldReference>, register: String, label:
 @Suppress("unused")
 val castingPatch = patch(
     name = "Casting",
+    default = false,
     description = "Adds options to keep the Cast session connected when selecting a different video " +
             "or closing the player, and to cast without ads. Casting without ads requires YouTube 21.23 or newer."
 ) {

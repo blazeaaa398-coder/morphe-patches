@@ -115,6 +115,7 @@ internal fun spoofVideoStreamsPatch(
     executeBlock: () -> Unit = {},
 ) = patch(
     name = "Spoof video streams",
+    default = false,
     description = "Adds options to spoof the client video streams to fix playback."
 ) {
     block()

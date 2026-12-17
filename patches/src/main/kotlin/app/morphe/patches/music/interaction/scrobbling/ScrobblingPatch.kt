@@ -33,6 +33,7 @@ private const val EXTENSION_CLASS = "Lapp/morphe/extension/music/patches/scrobbl
 
 val scrobblingPatch = patch(
     name = "Scrobbling",
+    default = false,
     description = "Adds options to add played tracks to Last.fm and ListenBrainz."
 ) {
     dependsOn(

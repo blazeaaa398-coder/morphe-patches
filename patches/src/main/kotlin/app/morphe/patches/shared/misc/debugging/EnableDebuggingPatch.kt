@@ -50,6 +50,7 @@ internal fun enableDebuggingPatch(
     additionalDebugPreferences: List<BasePreference> = emptyList()
 ) = patch(
     name = "Enable debugging",
+    default = false,
     description = "Adds options for debugging and exporting Morphe logs to the clipboard.",
 ) {
 

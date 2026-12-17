@@ -13,6 +13,7 @@ private const val EXTENSION_CLASS =
 
 val spoofDeviceDimensionsPatch = patch(
     name = "Spoof device dimensions",
+    default = false,
     description = "Adds an option to spoof the device dimensions which can unlock higher video qualities.",
 ) {
     dependsOn(

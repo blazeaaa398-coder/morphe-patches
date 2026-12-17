@@ -20,6 +20,7 @@ private const val EXTENSION_CLASS =
 
 val spoofSignaturePatch = patch(
     name = "Spoof signature",
+    default = false,
     description = "Spoofs the signature of the app to fix notification issues."
 ) {
     compatibleWith(COMPATIBILITY_REDDIT_INCLUDING_LEGACY)

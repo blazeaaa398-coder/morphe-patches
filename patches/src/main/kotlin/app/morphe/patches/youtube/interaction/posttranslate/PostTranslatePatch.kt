@@ -37,6 +37,7 @@ private const val EXTENSION_TEXT_DRAWABLE_INTERFACE =
 
 val postTranslatePatch = patch(
     name = "Translate posts",
+    default = false,
     description = "Adds a menu item to translate the text of posts.",
 ) {
     dependsOn(

@@ -48,6 +48,7 @@ private const val VIDEO_DETAILS_EXTENSION_CLASS =
 
 val returnYouTubeDislikePatch = patch(
     name = "Return YouTube Dislike",
+    default = false,
     description = "Adds an option to show the dislike count of videos with Return YouTube Dislike, " +
             "and the like count and like ratio on the thumbnails of feed videos."
 ) {

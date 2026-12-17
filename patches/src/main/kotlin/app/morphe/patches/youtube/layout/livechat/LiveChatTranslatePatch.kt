@@ -29,6 +29,7 @@ private const val EXTENSION_CLASS =
 @Suppress("unused")
 val liveChatTranslatePatch = patch(
     name = "Translate live chat",
+    default = false,
     description = "Adds an option to translate live chat and live chat replay messages.",
 ) {
     compatibleWith(COMPATIBILITY_YOUTUBE)

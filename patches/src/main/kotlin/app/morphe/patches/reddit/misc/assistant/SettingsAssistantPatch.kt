@@ -22,6 +22,7 @@ private const val EXTENSION_CLASS =
 @Suppress("unused")
 val settingsAssistantPatch = patch(
     name = "Settings assistant",
+    default = false,
     description = "Adds AI search to the settings search: describe what you want to do, " +
             "and on-device Gemini Nano or a downloaded AI model finds the settings."
 ) {

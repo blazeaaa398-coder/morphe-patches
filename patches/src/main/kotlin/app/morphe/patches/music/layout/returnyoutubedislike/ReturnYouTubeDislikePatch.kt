@@ -63,6 +63,7 @@ private const val EXTENSION_CLASS =
 
 val returnYouTubeDislikePatch = patch(
     name = "Return YouTube Dislike",
+    default = false,
     description = "Adds an option to show the dislike count of tracks with Return YouTube Dislike.",
 ) {
     dependsOn(

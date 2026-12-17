@@ -132,6 +132,7 @@ private const val EXTENSION_BUTTON = "Lapp/morphe/extension/youtube/videoplayer/
 
 val downloadsPatch = patch(
     name = "Downloads",
+    default = false,
     description = "Adds support to download videos with an external downloader app " +
         "using the in-app download button or a video player action button, " +
         "adds an option to download videos in-app, and exports saved videos to the device.",

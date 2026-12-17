@@ -26,6 +26,7 @@ private const val EXTENSION_CLASS =
 @Suppress("unused")
 val redgifsAudioPatch = patch(
     name = "Redgifs audio",
+    default = false,
     description = "Adds an option to play the original Redgifs video, which has audio, instead of Reddit's silent copy."
 ) {
     compatibleWith(COMPATIBILITY_REDDIT)

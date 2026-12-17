@@ -31,6 +31,7 @@ internal fun poTokenProviderPatch(
     executeBlock: () -> Unit = {},
 ) = patch(
     name = "PoToken provider",
+    default = false,
     description = "Adds option to get PoToken using an external PoToken minter app."
 ) {
     // The execute block still has to check the package name, because the CLI does not report one.

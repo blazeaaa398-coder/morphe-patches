@@ -27,6 +27,7 @@ private const val EXTENSION_CLASS =
 @Suppress("unused")
 val enableDebuggingPatch = patch(
     name = "Enable debugging",
+    default = false,
     description = "Adds options for exporting Morphe logs and for blocking or forcing Reddit experiments."
 ) {
     compatibleWith(COMPATIBILITY_REDDIT)

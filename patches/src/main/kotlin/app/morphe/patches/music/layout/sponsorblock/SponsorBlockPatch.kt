@@ -40,6 +40,7 @@ private const val EXTENSION_SEGMENT_PLAYBACK_CONTROLLER_CLASS =
 @Suppress("unused")
 val musicSponsorBlockPatch = patch(
     name = "SponsorBlock",
+    default = false,
     description = "Adds options to enable and configure SponsorBlock, which can skip non-music segments."
 ) {
     dependsOn(

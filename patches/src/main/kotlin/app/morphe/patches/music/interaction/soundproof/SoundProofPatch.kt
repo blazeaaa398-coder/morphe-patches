@@ -89,6 +89,7 @@ private val soundProofButtonResourcePatch = patch(
 
 val soundProofPatch = patch(
     name = "SoundProof",
+    default = false,
     description = "Adds an option to skip tracks of artists reported as AI in the SoundProof community database."
 ) {
     dependsOn(

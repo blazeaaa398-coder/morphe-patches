@@ -33,6 +33,7 @@ private const val EXTENSION_BUTTON =
 
 val voiceOverTranslationPatch = patch(
     name = "Voice over translation",
+    default = false,
     description = "Adds additional voice over languages using text-to-speech synchronized to the video playback.",
 ) {
     dependsOn(

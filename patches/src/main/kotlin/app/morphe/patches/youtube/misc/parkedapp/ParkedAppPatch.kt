@@ -20,6 +20,7 @@ private const val CAR_LAUNCHER_CATEGORY = "android.intent.category.CAR_LAUNCHER"
 @Suppress("unused")
 val parkedAppPatch = patch(
     name = "Android Auto parked app mode",
+    default = false,
     description = "Declares YouTube a parked video app, so Android Auto and DriveDeck " +
             "list it on the car screen by themselves. Android Auto still needs Unknown sources " +
             "in its developer settings for a patched app.",

@@ -50,6 +50,7 @@ private const val EXECUTOR = "Ljava/util/concurrent/Executor;"
 
 val queueLikeFilterPatch = patch(
     name = "Queue likes filter",
+    default = false,
     description = "Adds an option to remove songs with few likes from auto-generated mixes and radio, " +
             "using the like counts of Return YouTube Dislike. Playlists and albums are left unchanged.",
 ) {

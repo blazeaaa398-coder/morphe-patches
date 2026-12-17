@@ -17,6 +17,7 @@ internal fun checkWatchHistoryDomainNameResolutionPatch(
     mainActivityFingerprint: Fingerprint
 ) = patch(
     name = "Check watch history domain name resolution",
+    default = false,
     description = "Checks if the device DNS server is preventing user watch history from being saved.",
 ) {
     block()

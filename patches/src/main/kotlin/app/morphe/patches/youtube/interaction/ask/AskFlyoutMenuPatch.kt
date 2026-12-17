@@ -76,6 +76,7 @@ private const val EXTENSION_REGISTRY_CLASS = "Lcom/google/protobuf/ExtensionRegi
 
 val askFlyoutMenuPatch = patch(
     name = "Ask flyout menu",
+    default = false,
     description = "Adds a video menu entry that opens Ask for the video and summarizes the video. " +
             "This patch works with YouTube 21.16.256 and newer.",
 ) {

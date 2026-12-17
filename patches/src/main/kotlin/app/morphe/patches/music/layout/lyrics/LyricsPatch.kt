@@ -84,6 +84,7 @@ private const val LYRICS_PANEL_FILTER =
 
 val lyricsPatch = patch(
     name = "Third-party lyrics",
+    default = false,
     description = "Adds synced lyrics from 20+ providers with word-sync karaoke, translation, " +
         "romanization, ruby, fullscreen, sharing and offline dictionaries."
 ) {

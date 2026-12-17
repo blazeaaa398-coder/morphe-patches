@@ -90,6 +90,7 @@ fun gmsCoreSupportPatch(
     block: PatchDefinition.() -> Unit = {},
 ) = patch(
     name = "GmsCore support",
+    default = false,
     description = "Allows the app to work without root by using a different package name when patched " +
             "using a GmsCore instead of Google Play Services.",
 ) {

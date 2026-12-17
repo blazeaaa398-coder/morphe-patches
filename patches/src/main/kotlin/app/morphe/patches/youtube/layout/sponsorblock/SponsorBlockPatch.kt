@@ -218,6 +218,7 @@ private const val EXTENSION_TIMELINE_MARKER_STORE_INTERFACE =
 
 val sponsorBlockPatch = patch(
     name = "SponsorBlock",
+    default = false,
     description = "Adds options to enable and configure SponsorBlock, which can skip undesired video segments such as sponsored content."
 ) {
     dependsOn(

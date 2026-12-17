@@ -14,6 +14,7 @@ private const val EXTENSION_CLASS =
 
 val bypassImageRegionRestrictionsPatch = patch(
     name = "Bypass image region restrictions",
+    default = false,
     description = "Adds an option to use a different host for user avatar and channel images " +
         "and can fix missing images that are blocked in some countries.",
 ) {

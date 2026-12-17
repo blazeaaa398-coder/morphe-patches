@@ -90,6 +90,7 @@ private val downloadsResourcePatch = patch {
 
 val downloadsPatch = patch(
     name = "Downloads",
+    default = false,
     description = "Adds support to download songs, albums, and playlists using the in-app " +
         "download button, either inside YouTube Music or with an external downloader app, " +
         "and exports songs and videos saved by the app to the device.",

@@ -60,6 +60,7 @@ private const val EXTENSION_VOTE_BUTTON =
 
 val deArrowPatch = patch(
     name = "DeArrow",
+    default = false,
     description = "Adds options to replace video thumbnails and titles using the DeArrow API, " +
             "or replace video thumbnails with image captures from the video."
 ) {
