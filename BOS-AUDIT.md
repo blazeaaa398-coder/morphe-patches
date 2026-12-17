@@ -33,3 +33,13 @@
 - YouTube blur tint lightened (dark 0.40 -> 0.26, light 0.50 -> 0.36 max alpha)
   so more of the blurred content shows.
 - Local rendering only: no network, clipboard, identifiers or permissions added.
+
+## BOS v2.6.4 — YouTube pill like Instagram (2026-12-17)
+- Round ends default ON (full pill, radius = half height).
+- Glass much clearer: blur tint dark 0.26 -> 0.10, light 0.36 -> 0.16;
+  capsule fill alphas roughly halved; rim thicker (2dp) and brighter;
+  selected indicator stronger (0.15 -> 0.30 white).
+- Refraction much stronger: bezel 0.42h -> 0.58h, bend strength
+  0.16h -> 0.34h, chromatic split 1.45/0.55, saturation x1.30,
+  specular + edge glow in shader. Fail-open unchanged.
+- Local rendering only: no network, clipboard, identifiers or permissions.
