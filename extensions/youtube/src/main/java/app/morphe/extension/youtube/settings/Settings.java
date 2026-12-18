@@ -470,6 +470,16 @@ public class Settings extends SharedYouTubeSettings {
     public static final IntegerSetting NAVIGATION_BAR_GLASS_HEIGHT = new IntegerSetting("morphe_navigation_bar_glass_height", 100, true, parentsAll(parent(NAVIGATION_BAR_GLASS), parentNot(HIDE_NAVIGATION_BAR), new GlassAvailability()));
     public static final IntegerSetting NAVIGATION_BAR_GLASS_WIDTH = new IntegerSetting("morphe_navigation_bar_glass_width", 100, true, parentsAll(parent(NAVIGATION_BAR_GLASS), parentNot(HIDE_NAVIGATION_BAR), new GlassAvailability()));
     public static final IntegerSetting NAVIGATION_BAR_GLASS_BUTTON_SPACING = new IntegerSetting("morphe_navigation_bar_glass_button_spacing", 48, true, parentsAll(parent(NAVIGATION_BAR_GLASS), parentNot(HIDE_NAVIGATION_BAR), new GlassAvailability()));
+    // BOS: Telegram-style glass, a separate style on top of the glass navigation bar.
+    // Off by default; the moderate glass above is unchanged while it is off.
+    public static final BooleanSetting NAVIGATION_BAR_GLASS_TELEGRAM = new BooleanSetting("morphe_navigation_bar_glass_telegram", FALSE, true, parentsAll(parent(NAVIGATION_BAR_GLASS), parentNot(HIDE_NAVIGATION_BAR), new GlassAvailability()));
+    public static final IntegerSetting NAVIGATION_BAR_GLASS_BLUR = new IntegerSetting("morphe_navigation_bar_glass_blur", 28, true, parentsAll(parent(NAVIGATION_BAR_GLASS), parent(NAVIGATION_BAR_GLASS_TELEGRAM), parentNot(HIDE_NAVIGATION_BAR), new GlassAvailability()));
+    // BOS: Apple-style fade of the top header into the content. Independent of the
+    // glass navigation bar; off by default, off restores the stock header.
+    public static final BooleanSetting HEADER_FADE = new BooleanSetting("morphe_header_fade", FALSE, true);
+    // BOS: diagnostic dump of the glass bar and header to Downloads, without any
+    // personal content. Off by default.
+    public static final BooleanSetting GLASS_BAR_DUMP = new BooleanSetting("morphe_glass_bar_dump", FALSE, true);
     // The glass navigation bar sets the spacing of its buttons.
     public static final BooleanSetting NARROW_NAVIGATION_BUTTONS = new BooleanSetting("morphe_narrow_navigation_buttons", FALSE, true, parentsAll(parentNot(HIDE_NAVIGATION_BAR), parentNot(NAVIGATION_BAR_GLASS)));
 
@@ -1895,6 +1905,8 @@ public class Settings extends SharedYouTubeSettings {
                 50, 100, 5, "%"));
         SeekBarPreference.register(new SeekBarConfig(NAVIGATION_BAR_GLASS_BUTTON_SPACING,
                 8, 96, 4, "dp"));
+        SeekBarPreference.register(new SeekBarConfig(NAVIGATION_BAR_GLASS_BLUR,
+                0, 48, 2, "dp"));
         SeekBarPreference.register(new SeekBarConfig(PLAYER_OVERLAY_OPACITY,
                 0, 100, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(PLAYER_CONTROL_BUTTONS_BACKGROUND_OPACITY,
