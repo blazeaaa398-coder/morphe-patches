@@ -47,3 +47,32 @@
 ## v2.6.5 (2026-12-18) — YouTube glass reverted to v2.6.3
 
 Bos judged the stronger v2.6.4 Instagram-style pill worse and asked to revert. GlassCapsuleDrawable, YouTubeGlassNavigationBar and Settings restored byte-for-byte from v2.6.3 (bd5f54c8): moderate edge refraction, blur tint dark 0.26 / light 0.36, Round default as in v2.6.3. Local rendering only, no network/trackers/data added.
+
+## BOS v2.6.6 — Telegram-style glass, header fade, diagnostic dump (2026-12-19)
+
+All new switches are off by default; the moderate v2.6.3 glass Bos approved
+is unchanged while they are off. No network, clipboard, identifiers,
+permissions or trackers added. Local rendering and one local text file only.
+
+- Telegram-style glass bar (new switch + blur slider, default 28dp): the bar
+  blurs the page behind it itself (GlassBackdrop, saturation 1.5 -> 1.9)
+  instead of using the app blurred background, round ends, 16dp side room,
+  stronger AGSL edge refraction (bezel 0.42h -> 0.55h, bend 0.16h -> 0.26h),
+  springy selected indicator (~330ms, light overshoot) and a selected icon
+  pop to 1.08 and back. Redrawn on scroll like the Music bar/miniplayer, so
+  it costs more frames while scrolling; any backdrop failure latches back
+  to the app background. Shorts/dark player keeps the stock dark bar.
+  The glass miniplayer follows the same style: same blur slider and
+  saturation, full pill corners. It stays a separate capsule above the bar
+  (YouTube player layout), not one merged dock like Music, and there is no
+  scroll-collapse to circles.
+- Header fade away (new switch): non-touchable gradient strip below the top
+  header (under the sticky chips when present) dissolving content into the
+  header color, Apple scroll-edge style. Header, logo and search untouched;
+  hidden over Shorts and maximized/fullscreen video. Off + restart = stock.
+- Glass bar diagnostic dump (new switch): writes
+  youtube-bar-dump-<date-time>.txt to Downloads via MediaStore (no
+  permission), at most 5 files kept. Contents: bar/header view hierarchy
+  (classes, id names, bounds, alphas, paddings, backgrounds), glass and
+  Telegram state, theme, app version. View text/content descriptions are
+  never read, so no video titles, history or account data.
