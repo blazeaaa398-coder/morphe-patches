@@ -9,6 +9,7 @@ package app.morphe.extension.youtube.patches;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.os.Build;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -20,6 +21,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -34,6 +36,8 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.Setting;
 import app.morphe.extension.shared.settings.preference.SeekBarPreference;
 import app.morphe.extension.shared.ui.Dim;
+import app.morphe.extension.shared.theme.ThemeUtils;
+import app.morphe.extension.shared.ui.glass.GlassBackdrop;
 import app.morphe.extension.shared.ui.glass.GlassCapsuleDrawable;
 import app.morphe.extension.shared.ui.glass.GlassNavigationBarLayout;
 import app.morphe.extension.youtube.ambientlight.ShortsAmbientColors;
@@ -64,6 +68,25 @@ public final class YouTubeGlassNavigationBar {
             && Settings.NAVIGATION_BAR_STYLE.get() != NavigationBarStyle.OPAQUE
             && !Settings.HIDE_NAVIGATION_BAR.get()
             && PIVOT_BAR != 0;
+
+    /**
+     * BOS: Telegram-style glass on top of the moderate glass: its own stronger
+     * blurred and more saturated backdrop, round ends, wider side room, a
+     * springy indicator (in {@link GlassCapsuleDrawable}) and a selected icon
+     * pop. Off by default; while off, nothing here changes the moderate glass.
+     */
+    static final boolean TELEGRAM = ENABLED && Settings.NAVIGATION_BAR_GLASS_TELEGRAM.get();
+
+    /** Blur of the Telegram backdrop, from its slider. Also used by the glass miniplayer. */
+    static final float TELEGRAM_BLUR_RADIUS =
+            Dim.dp(SeekBarPreference.clampToRange(Settings.NAVIGATION_BAR_GLASS_BLUR));
+
+    /** Saturation of the Telegram backdrop, above the frosted default of 1.5. */
+    private static final float TELEGRAM_SATURATION = 1.9f;
+
+    static boolean isTelegram() {
+        return TELEGRAM;
+    }
 
     /**
      * The views of the navigation buttons, by button.
@@ -99,6 +122,10 @@ public final class YouTubeGlassNavigationBar {
                     if (drawable != null) {
                         drawable.onSelectedTabChanged();
                     }
+                    if (TELEGRAM) {
+                        popSelectedIcon();
+                    }
+                    YouTubeGlassExtras.onTabChanged();
                 });
             });
         }
@@ -118,13 +145,15 @@ public final class YouTubeGlassNavigationBar {
      * The least room between the ends of the capsule and the edges of the screen.
      * Also used by the preview in the settings.
      */
-    public static final int MARGIN_HORIZONTAL = Dim.dp12;
+    public static final int MARGIN_HORIZONTAL = TELEGRAM ? Dim.dp16 : Dim.dp12;
 
     /**
      * The corner radius of the capsule, in parts of its height: less round by default, with corners like the
      * glass miniplayer, or with round ends. Also used by the preview in the settings.
      */
     public static float getCornerRadiusFraction() {
+        // Telegram ends are fully round, whatever the round switch says.
+        if (TELEGRAM) return 0.5f;
         return Settings.NAVIGATION_BAR_GLASS_ROUND.get() ? 0.5f : 0.3f;
     }
 
@@ -553,7 +582,20 @@ public final class YouTubeGlassNavigationBar {
 
         CapsuleHost capsuleHost = new CapsuleHost(pivotBar);
         GlassCapsuleDrawable glass = new GlassCapsuleDrawable(pivotBar, capsuleHost, OPACITY_SCALE, false, getRimScale());
+        glass.setTelegramStyle(TELEGRAM);
         currentDrawable = new WeakReference<>(glass);
+
+        if (TELEGRAM) {
+            // The Telegram backdrop is the page behind the bar, blurred by us,
+            // so the glass is drawn again when the page scrolls, like the
+            // glass miniplayer and the Music bar. This is the main frame cost
+            // of the style; the backdrop node only refers to the drawings.
+            pivotBar.getViewTreeObserver().addOnScrollChangedListener(() -> {
+                if (pivotBar.isShown()) {
+                    pivotBar.invalidate();
+                }
+            });
+        }
 
         // The height the app gives the bar, without the room below the buttons.
         ViewGroup.LayoutParams params = pivotBar.getLayoutParams();
@@ -722,6 +764,79 @@ public final class YouTubeGlassNavigationBar {
     }
 
     /**
+     * BOS: the selected icon pops to about 1.08 and settles back, with the
+     * same spring timing as the indicator. Only the icon is scaled, never
+     * the whole tab, so labels and touch areas do not move.
+     */
+    private static void popSelectedIcon() {
+        try {
+            View tab = getSelectedTabView();
+            if (tab == null) return;
+            View icon = null;
+            for (int id : BUTTON_ICONS) {
+                if (id != 0) {
+                    icon = tab.findViewById(id);
+                    if (icon != null) break;
+                }
+            }
+            final View target = icon != null ? icon : tab;
+            target.animate().cancel();
+            target.setScaleX(1f);
+            target.setScaleY(1f);
+            target.animate()
+                    .scaleX(1.08f)
+                    .scaleY(1.08f)
+                    .setDuration(160)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f))
+                    .withEndAction(() -> target.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(190)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f))
+                            .start())
+                    .start();
+        } catch (Exception ex) {
+            Logger.printException(() -> "Glass icon pop failure", ex);
+        }
+    }
+
+    // Telegram backdrop state, also read by the diagnostic dump.
+    private static GlassBackdrop telegramBackdrop;
+    private static boolean telegramBackdropFailed;
+    private static boolean recordingTelegramBackdrop;
+    private static final List<View> viewsBehindBar = new ArrayList<>();
+
+    static boolean isTelegramBackdropFailed() {
+        return telegramBackdropFailed;
+    }
+
+    static boolean hasTelegramBackdrop() {
+        return telegramBackdrop != null;
+    }
+
+    /**
+     * The views drawn before the navigation bar container, which are behind
+     * the bar, in the order they are drawn. The same walk the glass
+     * miniplayer uses for its backdrop.
+     */
+    private static void collectViewsBehindBar(View target) {
+        View child = target;
+        for (android.view.ViewParent parent = target.getParent();
+             parent instanceof ViewGroup group; parent = group.getParent()) {
+            final int index = group.indexOfChild(child);
+            for (int i = index - 1; i >= 0; i--) {
+                View view = group.getChildAt(i);
+                if (view.getVisibility() == View.VISIBLE
+                        && view.getWidth() > 0 && view.getHeight() > 0
+                        && view.getAlpha() > 0) {
+                    viewsBehindBar.add(0, view);
+                }
+            }
+            child = group;
+        }
+    }
+
+    /**
      * Where the capsule is drawn in the navigation bar.
      */
     private static final class CapsuleHost implements GlassCapsuleDrawable.Host {
@@ -798,6 +913,46 @@ public final class YouTubeGlassNavigationBar {
         @Override
         public float getCornerRadius(RectF capsule) {
             return capsule.height() * CORNER_RADIUS_FRACTION;
+        }
+
+        @Override
+        public boolean preferOwnBackdrop() {
+            // The Telegram style blurs the page itself, stronger and more
+            // saturated than the blurred background of the app. Over the
+            // Shorts player the drawable keeps the dark player colors and
+            // never asks for this backdrop.
+            return TELEGRAM && !telegramBackdropFailed
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+        }
+
+        @Override
+        public void drawBackdrop(Canvas canvas) {
+            if (!TELEGRAM) return;
+            final int background = ThemeUtils.getAppBackgroundColor();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                    || telegramBackdropFailed || recordingTelegramBackdrop
+                    || !canvas.isHardwareAccelerated()) {
+                canvas.drawColor(background);
+                return;
+            }
+            recordingTelegramBackdrop = true;
+            try {
+                collectViewsBehindBar(host);
+                if (telegramBackdrop == null) {
+                    telegramBackdrop = new GlassBackdrop("GlassTelegramBar", TELEGRAM_BLUR_RADIUS);
+                } else {
+                    telegramBackdrop.setBlurRadius(TELEGRAM_BLUR_RADIUS);
+                }
+                telegramBackdrop.setSaturation(TELEGRAM_SATURATION);
+                telegramBackdrop.draw(canvas, host, viewsBehindBar, background);
+            } catch (Exception ex) {
+                telegramBackdropFailed = true;
+                Logger.printException(() -> "Telegram glass backdrop failure, app background from now on", ex);
+                canvas.drawColor(background);
+            } finally {
+                viewsBehindBar.clear();
+                recordingTelegramBackdrop = false;
+            }
         }
 
         @Override
