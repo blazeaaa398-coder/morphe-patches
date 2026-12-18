@@ -43,11 +43,12 @@ public final class GlassBackdrop {
      * The colors of the blurred content are made more vivid and slightly brighter, which looks like frosted
      * glass. A blur alone makes the colors dull and gray.
      */
-    private static final ColorMatrix FROSTED_GLASS_COLORS = createFrostedGlassColors();
+    /** Saturation of the blurred content by default. */
+    public static final float DEFAULT_SATURATION = 1.5f;
 
-    private static ColorMatrix createFrostedGlassColors() {
+    private static ColorMatrix createFrostedGlassColors(float saturation) {
         ColorMatrix colors = new ColorMatrix();
-        colors.setSaturation(1.5f);
+        colors.setSaturation(saturation);
         final float brightness = 15;
         colors.postConcat(new ColorMatrix(new float[]{
                 1, 0, 0, 0, brightness,
@@ -77,6 +78,7 @@ public final class GlassBackdrop {
     private final int[] targetLocation = new int[2];
     private final int[] sourceLocation = new int[2];
     private float blurRadius;
+    private float saturation = DEFAULT_SATURATION;
     private boolean recording;
 
     public GlassBackdrop(String name, float blurRadius) {
@@ -93,9 +95,29 @@ public final class GlassBackdrop {
         setRenderEffect();
     }
 
+    /**
+     * BOS: how vivid the blurred content is. The default is
+     * {@link #DEFAULT_SATURATION}; the Telegram-style glass uses more, as a
+     * strong blur alone washes the colors out.
+     */
+    public void setSaturation(float saturation) {
+        if (saturation == this.saturation) return;
+        this.saturation = saturation;
+        setRenderEffect();
+    }
+
+    public float getSaturation() {
+        return saturation;
+    }
+
+    public float getBlurRadius() {
+        return blurRadius;
+    }
+
     private void setRenderEffect() {
         node.setRenderEffect(RenderEffect.createChainEffect(
-                RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(FROSTED_GLASS_COLORS)),
+                RenderEffect.createColorFilterEffect(
+                        new ColorMatrixColorFilter(createFrostedGlassColors(saturation))),
                 RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP)));
     }
 
