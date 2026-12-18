@@ -283,6 +283,15 @@ val navigationBarPatch = patch(
                 key = "morphe_navigation_bar_glass_bottom_margin",
                 tag = "app.morphe.extension.shared.settings.preference.SeekBarPreference"
             ),
+            // BOS: Telegram-style glass on top of the glass navigation bar, off by default.
+            SwitchPreference("morphe_navigation_bar_glass_telegram", summary = true),
+            NonInteractivePreference(
+                key = "morphe_navigation_bar_glass_blur",
+                tag = "app.morphe.extension.shared.settings.preference.SeekBarPreference"
+            ),
+            // BOS: Apple-style header fade and the glass diagnostic dump.
+            SwitchPreference("morphe_header_fade", summary = true),
+            SwitchPreference("morphe_glass_bar_dump", summary = true),
             // Height, width and button spacing, with a preview.
             NonInteractivePreference(
                 key = "morphe_navigation_bar_glass_height",
