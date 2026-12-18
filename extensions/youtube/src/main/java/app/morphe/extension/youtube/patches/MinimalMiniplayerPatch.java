@@ -122,7 +122,10 @@ public final class MinimalMiniplayerPatch {
     /**
      * A docked bar sits against the edges, so it has no rounded corners.
      */
-    private static final int GLASS_CORNER_RADIUS = DOCKED ? 0 : Dim.dp16;
+    // BOS: in the Telegram style the miniplayer is a full pill like the bar
+    // and the Music miniplayer; otherwise the moderate 16dp corners stay.
+    private static final int GLASS_CORNER_RADIUS = DOCKED ? 0
+            : YouTubeGlassNavigationBar.isTelegram() ? Dim.dp(28) : Dim.dp16;
 
     /**
      * Room around the video of type 1, so it sits inside the rounded glass with corners that follow it.
@@ -137,7 +140,10 @@ public final class MinimalMiniplayerPatch {
     private static final float GLASS_OPACITY_SCALE =
             SeekBarPreference.clampToRange(Settings.NAVIGATION_BAR_GLASS_OPACITY) / 50f;
 
-    private static final float GLASS_BLUR_RADIUS = Dim.dp20;
+    // BOS: the Telegram style shares its blur slider with the miniplayer, so
+    // the bar and the miniplayer read as one glass; otherwise 20dp as before.
+    private static final float GLASS_BLUR_RADIUS = YouTubeGlassNavigationBar.isTelegram()
+            ? YouTubeGlassNavigationBar.TELEGRAM_BLUR_RADIUS : Dim.dp20;
 
     /**
      * In landscape the glass bar is as wide as the capsule of the glass navigation bar, at least this wide,
@@ -1783,6 +1789,7 @@ public final class MinimalMiniplayerPatch {
         if (glass != null && glassContainerRef.get() == container) return glass;
 
         glass = new GlassCapsuleDrawable(container, GLASS_HOST, GLASS_OPACITY_SCALE);
+        glass.setTelegramStyle(YouTubeGlassNavigationBar.isTelegram());
         glassRef = new WeakReference<>(glass);
         glassContainerRef = new WeakReference<>(container);
         glassOriginalBackground = null;
@@ -1963,6 +1970,11 @@ public final class MinimalMiniplayerPatch {
                 collectViewsBehind(container);
                 if (glassBackdrop == null) {
                     glassBackdrop = new GlassBackdrop("GlassMinimalMiniplayer", GLASS_BLUR_RADIUS);
+                } else {
+                    glassBackdrop.setBlurRadius(GLASS_BLUR_RADIUS);
+                }
+                if (YouTubeGlassNavigationBar.isTelegram()) {
+                    glassBackdrop.setSaturation(1.9f);
                 }
                 glassBackdrop.draw(canvas, container, viewsBehind, background);
             } catch (Exception ex) {
