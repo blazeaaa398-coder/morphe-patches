@@ -1477,6 +1477,15 @@ public final class NavigationBarPatch {
      * @param bottomBarContainer The container of the navigation bar.
      */
     public static void setNavigationBarGlass(View bottomBarContainer) {
+        // BOS: the header fade and the diagnostic dump work with or without
+        // the glass navigation bar, so they are applied either way. Both are
+        // off by default and check their own settings.
+        try {
+            YouTubeGlassExtras.apply(bottomBarContainer);
+        } catch (Exception ex) {
+            Logger.printException(() -> "YouTubeGlassExtras failure", ex);
+        }
+
         if (!YouTubeGlassNavigationBar.isEnabled()) return;
 
         try {
