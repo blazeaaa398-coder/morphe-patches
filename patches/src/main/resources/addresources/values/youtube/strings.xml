@@ -755,6 +755,14 @@ To access Settings, enable the Settings button via Navigation → Toolbar → Sh
     <string name="morphe_navigation_bar_glass_round_summary">Gives the glass navigation bar round ends, instead of corners like the glass miniplayer</string>
     <string name="morphe_navigation_bar_glass_size_title">Glass navigation bar size</string>
     <string name="morphe_navigation_bar_glass_size_summary">Adjust the height, the width and the button spacing of the glass navigation bar, with a preview. Buttons that do not fit in the width of the screen are hidden</string>
+    <string name="morphe_navigation_bar_glass_telegram_title">Telegram-style glass bar</string>
+    <string name="morphe_navigation_bar_glass_telegram_summary">Stronger blur and saturation, round ends, springy selected indicator and icon pop, like Telegram. The miniplayer glass follows the same style. Off keeps the moderate glass</string>
+    <string name="morphe_navigation_bar_glass_blur_title">Telegram glass blur</string>
+    <string name="morphe_navigation_bar_glass_blur_summary">Adjust how strongly the content behind the Telegram-style glass bar and miniplayer is blurred</string>
+    <string name="morphe_header_fade_title">Header fade away</string>
+    <string name="morphe_header_fade_summary">Fades the top header into the content below it, like Apple scroll edge, instead of a sharp edge. Off restores the stock header</string>
+    <string name="morphe_glass_bar_dump_title">Glass bar diagnostic dump</string>
+    <string name="morphe_glass_bar_dump_summary">Writes a youtube-bar-dump text file to Downloads with the bar and header layout, bounds, alphas and glass state. No video titles, history or account data. Send the newest file if the glass looks wrong</string>
     <string name="morphe_navigation_bar_style_title">Navigation bar style</string>
     <string name="morphe_navigation_bar_style_entry_1">Default</string>
     <string name="morphe_navigation_bar_style_entry_2">Translucent</string>
