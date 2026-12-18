@@ -30,6 +30,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -100,6 +101,15 @@ public final class GlassCapsuleDrawable extends Drawable {
          * background. The canvas is clipped to the capsule, and the fill of the glass is drawn over it.
          */
         default void drawBackdrop(Canvas canvas) {
+        }
+
+        /**
+         * BOS: if the host backdrop is drawn instead of the blurred background of
+         * the app, such as the Telegram-style glass with its own stronger blur.
+         * Never over a dark player, where the bar keeps the player colors.
+         */
+        default boolean preferOwnBackdrop() {
+            return false;
         }
 
         /**
@@ -185,6 +195,12 @@ public final class GlassCapsuleDrawable extends Drawable {
     private RenderNode refractionNode;
     private RuntimeShader refractionShader;
     private boolean refractionFailed;
+
+    /**
+     * BOS: Telegram-style glass: a springier selected indicator and stronger
+     * edge refraction. Off by default; the moderate glass is unchanged.
+     */
+    private boolean telegramStyle;
 
     private static final long INDICATOR_ANIMATION_MILLISECONDS = 200;
 
@@ -569,6 +585,37 @@ public final class GlassCapsuleDrawable extends Drawable {
         }
     }
 
+    /**
+     * BOS: Telegram-style glass on or off. The selected indicator then moves
+     * with a spring (about 330 ms, light overshoot) instead of the plain
+     * 200 ms decelerate, and the edge refraction is stronger. Local
+     * rendering only.
+     */
+    public void setTelegramStyle(boolean telegramStyle) {
+        if (this.telegramStyle == telegramStyle) return;
+        this.telegramStyle = telegramStyle;
+        indicatorAnimator.cancel();
+        indicatorAnimator.setDuration(telegramStyle ? 330 : INDICATOR_ANIMATION_MILLISECONDS);
+        indicatorAnimator.setInterpolator(telegramStyle
+                ? new OvershootInterpolator(0.9f)
+                : new DecelerateInterpolator());
+        invalidateSelf();
+    }
+
+    public boolean isTelegramStyle() {
+        return telegramStyle;
+    }
+
+    /** For the diagnostic dump: if the app gave the bar a blurred background. */
+    public boolean hasAppBackground() {
+        return appBackground != null;
+    }
+
+    /** For the diagnostic dump: if the refraction shader latched off after a failure. */
+    public boolean isRefractionFailed() {
+        return refractionFailed;
+    }
+
     private void updateShaders() {
         final float radius = host.getCornerRadius(capsule);
         if (capsule.top == shaderTop && capsule.bottom == shaderBottom
@@ -625,7 +672,8 @@ public final class GlassCapsuleDrawable extends Drawable {
                 canvas.drawRoundRect(scratch, shadowRadius, shadowRadius, shadowPaint);
             }
 
-            final boolean overBlur = appBackground != null && style != STYLE_DARK_PLAYER;
+            final boolean overBlur = appBackground != null && style != STYLE_DARK_PLAYER
+                    && !host.preferOwnBackdrop();
             if (overBlur != fillOverBlur) {
                 fillOverBlur = overBlur;
                 updateFillPaint();
@@ -706,8 +754,10 @@ public final class GlassCapsuleDrawable extends Drawable {
             }
             refractionShader.setFloatUniform("size", width, height);
             refractionShader.setFloatUniform("radius", Math.min(radius, height / 2f));
-            refractionShader.setFloatUniform("bezel", Math.max(6f, height * 0.42f));
-            refractionShader.setFloatUniform("strength", height * 0.16f);
+            refractionShader.setFloatUniform("bezel",
+                    Math.max(6f, height * (telegramStyle ? 0.55f : 0.42f)));
+            refractionShader.setFloatUniform("strength",
+                    height * (telegramStyle ? 0.26f : 0.16f));
             refractionNode.setRenderEffect(
                     RenderEffect.createRuntimeShaderEffect(refractionShader, "content"));
             refractionNode.setPosition(Math.round(capsule.left), Math.round(capsule.top),
