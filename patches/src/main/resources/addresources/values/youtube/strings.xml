@@ -759,8 +759,6 @@ To access Settings, enable the Settings button via Navigation → Toolbar → Sh
     <string name="morphe_navigation_bar_glass_telegram_summary">Stronger blur and saturation, round ends, springy selected indicator and icon pop, like Telegram. The miniplayer glass follows the same style. Off keeps the moderate glass</string>
     <string name="morphe_navigation_bar_glass_blur_title">Telegram glass blur</string>
     <string name="morphe_navigation_bar_glass_blur_summary">Adjust how strongly the content behind the Telegram-style glass bar and miniplayer is blurred</string>
-    <string name="morphe_header_fade_title">Frosted header</string>
-    <string name="morphe_header_fade_summary">Top toolbar and tabs as a frosted matte translucent panel, like the keyboard frost. Content softly shows through while scrolling, buttons and tabs stay sharp on top, in light and dark themes. Off restores the stock header</string>
     <string name="morphe_glass_bar_dump_title">Glass bar diagnostic dump</string>
     <string name="morphe_glass_bar_dump_summary">Writes a youtube-bar-dump text file to Downloads with the bar and header layout, bounds, alphas and glass state. No video titles, history or account data. Send the newest file if the glass looks wrong</string>
     <string name="morphe_navigation_bar_style_title">Navigation bar style</string>
