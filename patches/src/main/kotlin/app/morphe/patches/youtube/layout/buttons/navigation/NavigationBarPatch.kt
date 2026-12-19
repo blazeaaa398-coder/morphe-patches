@@ -290,7 +290,6 @@ val navigationBarPatch = patch(
                 tag = "app.morphe.extension.shared.settings.preference.SeekBarPreference"
             ),
             // BOS: Apple-style header fade and the glass diagnostic dump.
-            SwitchPreference("morphe_header_fade", summary = true),
             SwitchPreference("morphe_glass_bar_dump", summary = true),
             // Height, width and button spacing, with a preview.
             NonInteractivePreference(
