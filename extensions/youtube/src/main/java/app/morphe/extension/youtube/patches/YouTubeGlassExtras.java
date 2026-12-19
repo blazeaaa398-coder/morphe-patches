@@ -678,9 +678,6 @@ public final class YouTubeGlassExtras {
 
     private static void shiftContentUnderGlass(View root, View content,
             int zoneTop, int zoneBottom, int zoneHeight) {
-        out.append("chips=").append(chipsNote)
-                .append(" tintAlphaLight=72/48 tintAlphaDark=95/72")
-                .append(" blurFloorDp=18 offsetBackdrop=true\n");
         View shifted = shiftedRef.get();
         if (shifted == content && shiftZoneHeight == zoneHeight) return;
         restoreShiftedContent();
@@ -877,6 +874,9 @@ public final class YouTubeGlassExtras {
                 child = parentView;
             }
         }
+        out.append("chips=").append(chipsNote)
+                .append(" tintAlphaLight=72/48 tintAlphaDark=95/72")
+                .append(" blurFloorDp=18 offsetBackdrop=true\n");
         out.append("chips=").append(chipsNote)
                 .append(" tintAlphaLight=72/48 tintAlphaDark=95/72")
                 .append(" blurFloorDp=18 offsetBackdrop=true\n");
