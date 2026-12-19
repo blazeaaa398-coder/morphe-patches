@@ -605,12 +605,13 @@ public final class YouTubeGlassExtras {
         shiftAmount = amount;
         shiftZoneHeight = zoneHeight;
         shiftedOriginalPaddingTop = content.getPaddingTop();
-        shiftedOriginalClipToPadding = content.getClipToPadding();
+        shiftedOriginalClipToPadding = content instanceof ViewGroup group
+                && group.getClipToPadding();
         shiftedOriginalTranslationY = content.getTranslationY();
         ViewGroup.LayoutParams params = content.getLayoutParams();
         shiftedOriginalLayoutHeight = params != null ? params.height : -1;
 
-        content.setClipToPadding(false);
+        if (content instanceof ViewGroup group) group.setClipToPadding(false);
         content.setPadding(content.getPaddingLeft(),
                 shiftedOriginalPaddingTop + amount,
                 content.getPaddingRight(), content.getPaddingBottom());
@@ -626,7 +627,9 @@ public final class YouTubeGlassExtras {
     private static void restoreShiftedContent() {
         View content = shiftedRef.get();
         if (content != null && shiftAmount > 0) {
-            content.setClipToPadding(shiftedOriginalClipToPadding);
+            if (content instanceof ViewGroup group) {
+                group.setClipToPadding(shiftedOriginalClipToPadding);
+            }
             content.setPadding(content.getPaddingLeft(),
                     shiftedOriginalPaddingTop,
                     content.getPaddingRight(), content.getPaddingBottom());
