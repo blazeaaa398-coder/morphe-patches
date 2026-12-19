@@ -79,7 +79,10 @@ import app.morphe.extension.youtube.shared.ShortsPlayerState;
 @SuppressWarnings("unused")
 public final class YouTubeGlassExtras {
 
-    private static final boolean HEADER_FADE = Settings.HEADER_FADE.get();
+    // BOS 1.0.6: top header reverted to stock original at his request.
+    // The saved Frosted/Glass header switch value is deliberately ignored:
+    // no header, status-bar or tabs modification is ever installed.
+    private static final boolean HEADER_FADE = false;
     private static final boolean DUMP = Settings.GLASS_BAR_DUMP.get();
 
     /** The header is a browse header only while its top is near the top of the window. */
@@ -125,7 +128,7 @@ public final class YouTubeGlassExtras {
     private static int shiftedOriginalLayoutHeight;
 
     /** Last header state, for the diagnostic dump. No personal content. */
-    private static String headerStatus = "not installed";
+    private static String headerStatus = "stock (header modifications removed in BOS 1.0.6)";
     private static boolean statusBarSaved;
     private static int statusBarOriginalColor;
     private static int statusBarOriginalFlags;
