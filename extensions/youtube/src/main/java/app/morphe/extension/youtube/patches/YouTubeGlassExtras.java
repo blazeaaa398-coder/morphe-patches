@@ -162,34 +162,58 @@ public final class YouTubeGlassExtras {
     // ------------------------------------------------------------ glass header
 
     /**
-     * The glass surface, installed as the BACKGROUND of the toolbar
-     * container. A background always draws behind the view's children,
-     * so the logo and buttons can never be covered by it (the 1.0.1
-     * separate glass view rendered as an opaque slab over them when no
-     * content was found to blur). With no source to blur it paints the
-     * plain app background, which is exactly the stock header look.
+     * The glass surface, installed as the BACKGROUND of the toolbar.
+     * A background always draws behind the view's children, so the logo
+     * and buttons can never be covered by it.
+     *
+     * BOS 1.0.4: the backdrop source is acquired exactly like the
+     * working bottom Telegram bar (collectViewsBehindBar in
+     * YouTubeGlassNavigationBar): the sibling views drawn before the
+     * target at each ancestor, in draw order, sampled with the shared
+     * GlassBackdrop at their real window offset. Versions 1.0.1-1.0.3
+     * instead searched the tree for a scrolling feed list by class;
+     * on device that search always found candidates=0 (the feed is not
+     * a RecyclerView/ListView/ScrollView subclass in this build), so
+     * the backdrop had no source and painted the stock background --
+     * glass on and off looked identical. The sibling walk cannot miss
+     * on the home feed: the content branch is a sibling drawn before
+     * the appbar branch in their CoordinatorLayout.
      */
     private static final class GlassHeaderDrawable extends Drawable {
         private final Paint tintPaint = new Paint();
         private RenderNode node;
         private float nodeBlur = -1;
-        private boolean backdropFailed;
+        private int shiftY;
         private boolean recording;
+        private boolean backdropFailed;
         private WeakReference<View> targetRef = new WeakReference<>(null);
-        private WeakReference<View> sourceRef = new WeakReference<>(null);
         private int gradientColor;
         private int gradientHeight = -1;
         private boolean gradientDark;
         private boolean gradientBackdrop;
+        private int lastSourceCount;
+        private String lastSourcesNote = "none collected yet";
 
         void setTarget(@Nullable View target) {
             targetRef = new WeakReference<>(target);
         }
 
-        void setSource(@Nullable View source) {
-            if (sourceRef.get() != source) {
-                sourceRef = new WeakReference<>(source);
-            }
+        /**
+         * How far the sampled page is shifted up behind this target:
+         * the header zone height (toolbar top to tabs bottom). The
+         * feed layout starts below the tabs, so sampling at the real
+         * offset would only find the app background behind the
+         * toolbar -- the invisible 1.0.1-1.0.3 result. Shifting the
+         * page up by the zone height puts the feed content that is
+         * about to scroll under the header behind the glass, moving
+         * with the scroll, like real Apple glass.
+         */
+        void setShiftY(int shiftY) {
+            this.shiftY = shiftY;
+        }
+
+        int shiftY() {
+            return shiftY;
         }
 
         boolean isBackdropFailed() {
@@ -197,7 +221,64 @@ public final class YouTubeGlassExtras {
         }
 
         boolean hasSource() {
-            return sourceRef.get() != null;
+            return lastSourceCount > 0;
+        }
+
+        String sourcesNote() {
+            return lastSourcesNote;
+        }
+
+        /**
+         * The views drawn before the target, which are behind it, in
+         * the order they are drawn. Identical walk to the bottom
+         * Telegram bar's collectViewsBehindBar, which is proven on
+         * device. None of the collected views holds the target.
+         */
+        static void collectViewsBehind(View target, List<View> out) {
+            out.clear();
+            View child = target;
+            for (ViewParent parent = target.getParent();
+                    parent instanceof ViewGroup group; parent = group.getParent()) {
+                final int index = group.indexOfChild(child);
+                for (int i = index - 1; i >= 0; i--) {
+                    View view = group.getChildAt(i);
+                    if (view.getVisibility() == View.VISIBLE
+                            && view.getWidth() > 0 && view.getHeight() > 0
+                            && view.getAlpha() > 0) {
+                        out.add(0, view);
+                    }
+                }
+                child = group;
+            }
+        }
+
+        /** Refreshes the source note for the dump; returns the count. */
+        int probeSources() {
+            View target = targetRef.get();
+            if (target == null) {
+                lastSourceCount = 0;
+                lastSourcesNote = "no target";
+                return 0;
+            }
+            List<View> sources = new ArrayList<>();
+            collectViewsBehind(target, sources);
+            lastSourceCount = sources.size();
+            StringBuilder note = new StringBuilder();
+            note.append("count=").append(sources.size());
+            int[] loc = new int[2];
+            int[] targetLoc = new int[2];
+            target.getLocationInWindow(targetLoc);
+            for (View source : sources) {
+                source.getLocationInWindow(loc);
+                note.append(" [").append(source.getClass().getName())
+                        .append(" bounds=").append(loc[0]).append(',').append(loc[1])
+                        .append(',').append(loc[0] + source.getWidth())
+                        .append(',').append(loc[1] + source.getHeight())
+                        .append(" offset=").append(loc[0] - targetLoc[0])
+                        .append(',').append(loc[1] - targetLoc[1]).append(']');
+            }
+            lastSourcesNote = note.toString();
+            return lastSourceCount;
         }
 
         @Override
@@ -209,28 +290,40 @@ public final class YouTubeGlassExtras {
             if (width <= 0 || height <= 0 || target == null) return;
             final int background = ThemeUtils.getAppBackgroundColor();
             final boolean dark = Utils.isDarkModeEnabled();
-            final View source = sourceRef.get();
 
             final int save = canvas.save();
             canvas.clipRect(bounds);
+            canvas.translate(bounds.left, bounds.top);
             boolean drewBackdrop = false;
-            if (source != null && source.isShown() && !recording
-                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            if (GlassBackdrop.isRecording()) {
+                // Nested inside another backdrop recording (e.g. the
+                // tabs glass inside the page sampled for the toolbar):
+                // paint the plain background, never recurse.
+                canvas.drawColor(background);
+                canvas.restoreToCount(save);
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     && !backdropFailed && canvas.isHardwareAccelerated()
-                    && !GlassBackdrop.isRecording()) {
+                    && !recording) {
                 try {
-                    drewBackdrop = drawOffsetBackdrop(canvas, target, source,
-                            background, width, height);
+                    List<View> sources = new ArrayList<>();
+                    collectViewsBehind(target, sources);
+                    lastSourceCount = sources.size();
+                    if (!sources.isEmpty()) {
+                        drewBackdrop = drawShiftedBackdrop(canvas, target,
+                                sources, background, width, height);
+                    }
                 } catch (Exception ex) {
                     backdropFailed = true;
                     Logger.printException(
-                            () -> "Glass header backdrop failure, tint only", ex);
+                            () -> "Glass header backdrop failure, stock header", ex);
                 }
             }
             if (!drewBackdrop) {
                 canvas.drawColor(background);
-            }
-            if (drewBackdrop) {
+                gradientBackdrop = false;
+            } else {
                 if (background != gradientColor || height != gradientHeight
                         || dark != gradientDark || !gradientBackdrop) {
                     gradientColor = background;
@@ -243,30 +336,20 @@ public final class YouTubeGlassExtras {
                     // Light tint: the blurred feed must be obvious, not stock.
                     final int topAlpha = dark ? 95 : 72;
                     final int midAlpha = dark ? 72 : 48;
-                    tintPaint.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom,
+                    tintPaint.setShader(new LinearGradient(0, 0, 0, height,
                             new int[]{
                                     Color.argb(topAlpha, red, green, blue),
                                     Color.argb(midAlpha, red, green, blue),
                                     Color.argb(0, red, green, blue)},
                             new float[]{0f, 0.8f, 1f}, Shader.TileMode.CLAMP));
                 }
-                canvas.drawRect(bounds, tintPaint);
-            } else {
-                gradientBackdrop = false;
+                canvas.drawRect(0, 0, width, height, tintPaint);
             }
             canvas.restoreToCount(save);
         }
 
-        /**
-         * Records the feed list blurred, aligned so the top of the feed
-         * sits behind this target. The real layout is never shifted:
-         * shifting the feed up created ghost text under the sticky tabs
-         * and the list often was not found at all. As the feed scrolls,
-         * its children move inside the recording, so the blur behind the
-         * toolbar/tabs moves with the content like real glass.
-         */
-        private boolean drawOffsetBackdrop(Canvas canvas, View target, View source,
-                int background, int width, int height) {
+        private boolean drawShiftedBackdrop(Canvas canvas, View target,
+                List<View> sources, int background, int width, int height) {
             final float blur = Dim.dp(Math.max(18,
                     Settings.NAVIGATION_BAR_GLASS_BLUR.get()));
             if (node == null) {
@@ -288,72 +371,28 @@ public final class YouTubeGlassExtras {
                         RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP)));
             }
             final int[] targetLoc = new int[2];
-            final int[] sourceLoc = new int[2];
             target.getLocationInWindow(targetLoc);
-            source.getLocationInWindow(sourceLoc);
             node.setPosition(0, 0, width, height);
             RecordingCanvas recordingCanvas = node.beginRecording(width, height);
             recording = true;
             try {
                 recordingCanvas.drawColor(background);
-                // Feed top aligned to target top, plus the real
-                // horizontal offset. Children scroll inside the source.
-                recordingCanvas.translate(sourceLoc[0] - targetLoc[0], 0);
-                drawSkipping(recordingCanvas, source, target);
+                for (View source : sources) {
+                    final int[] sourceLoc = new int[2];
+                    source.getLocationInWindow(sourceLoc);
+                    final int sourceSave = recordingCanvas.save();
+                    recordingCanvas.translate(sourceLoc[0] - targetLoc[0],
+                            sourceLoc[1] - targetLoc[1] - shiftY);
+                    // Same surface-skipping draw the bottom bar backdrop uses.
+                    GlassBackdrop.drawWithoutSurfaceViews(recordingCanvas, source);
+                    recordingCanvas.restoreToCount(sourceSave);
+                }
             } finally {
                 recording = false;
                 node.endRecording();
             }
             canvas.drawRenderNode(node);
             return true;
-        }
-
-        /** Draws a view tree, skipping surface views and the glass target itself. */
-        private static void drawSkipping(Canvas canvas, View view, View skip) {
-            if (view == skip || view.getVisibility() != View.VISIBLE
-                    || view.getAlpha() <= 0) {
-                return;
-            }
-            final String name = view.getClass().getName();
-            if (name.equals("android.view.SurfaceView")
-                    || name.equals("android.view.TextureView")) {
-                return;
-            }
-            if (!(view instanceof ViewGroup group)) {
-                view.draw(canvas);
-                return;
-            }
-            final int saveCount = canvas.save();
-            Drawable bg = group.getBackground();
-            if (bg != null && !(bg instanceof GlassHeaderDrawable)) {
-                final int bgSave = canvas.save();
-                canvas.translate(group.getScrollX(), group.getScrollY());
-                bg.draw(canvas);
-                canvas.restoreToCount(bgSave);
-            }
-            if (group.getClipToPadding()) {
-                canvas.clipRect(group.getScrollX() + group.getPaddingLeft(),
-                        group.getScrollY() + group.getPaddingTop(),
-                        group.getScrollX() + group.getWidth() - group.getPaddingRight(),
-                        group.getScrollY() + group.getHeight() - group.getPaddingBottom());
-            }
-            for (int i = 0; i < group.getChildCount(); i++) {
-                View child = group.getChildAt(i);
-                if (child == skip || child.getVisibility() != View.VISIBLE
-                        || child.getAlpha() <= 0) {
-                    continue;
-                }
-                final int childSave = canvas.save();
-                canvas.translate(child.getLeft(), child.getTop());
-                canvas.concat(child.getMatrix());
-                if (group.getClipChildren()) {
-                    canvas.clipRect(0, 0, child.getWidth(), child.getHeight());
-                }
-                canvas.translate(-child.getScrollX(), -child.getScrollY());
-                drawSkipping(canvas, child, skip);
-                canvas.restoreToCount(childSave);
-            }
-            canvas.restoreToCount(saveCount);
         }
 
         @Override
@@ -386,6 +425,14 @@ public final class YouTubeGlassExtras {
                 hideGlassHeader();
             }
             return true;
+        });
+        // Like the bottom Telegram bar: redraw the glass when the page
+        // scrolls, so the blurred feed moves behind the header.
+        root.getViewTreeObserver().addOnScrollChangedListener(() -> {
+            View target = glassTargetRef.get();
+            if (target != null && target.isShown()) target.invalidate();
+            View chips = chipsTargetRef.get();
+            if (chips != null && chips.isShown()) chips.invalidate();
         });
         glassRootRef = new WeakReference<>(root);
         headerStatus = "installed, waiting for browse header";
@@ -458,9 +505,9 @@ public final class YouTubeGlassExtras {
             return;
         }
 
-        View content = findContent(root, toolbar);
-        // No layout shift anymore: it caused ghost text under the
-        // sticky tabs. The backdrop samples the feed with an offset.
+        // No feed search and no layout shift: the backdrop samples
+        // the views behind the toolbar (sibling walk, like the bottom
+        // bar) at their real offset. Shifting caused ghost text.
         restoreShiftedContent();
 
         if (glassDrawable == null) {
@@ -477,7 +524,6 @@ public final class YouTubeGlassExtras {
             glassTargetRef = new WeakReference<>(toolbar);
         }
         glassDrawable.setTarget(toolbar);
-        glassDrawable.setSource(content);
         if (toolbar.getBackground() != glassDrawable) {
             toolbar.setBackground(glassDrawable);
         }
@@ -491,7 +537,7 @@ public final class YouTubeGlassExtras {
         }
 
         // Tabs/chips row directly below the toolbar: same glass.
-        View chips = findChips(root, toolbar, content);
+        View chips = findChips(root, toolbar, null);
         if (chips != null) {
             if (chipsDrawable == null) {
                 chipsDrawable = new GlassHeaderDrawable();
@@ -507,7 +553,6 @@ public final class YouTubeGlassExtras {
                 chipsTargetRef = new WeakReference<>(chips);
             }
             chipsDrawable.setTarget(chips);
-            chipsDrawable.setSource(content);
             if (chips.getBackground() != chipsDrawable) {
                 chips.setBackground(chipsDrawable);
             }
@@ -524,14 +569,21 @@ public final class YouTubeGlassExtras {
             chipsTargetRef = new WeakReference<>(null);
         }
 
+        View chipsViewForShift = chipsTargetRef.get();
+        final int zoneBottom = chipsViewForShift != null
+                ? topInRoot(root, chipsViewForShift) + chipsViewForShift.getHeight()
+                : toolbarBottom;
+        final int zoneShift = Math.max(0, zoneBottom - toolbarTop);
+        glassDrawable.setShiftY(zoneShift);
+        if (chipsDrawable != null) chipsDrawable.setShiftY(zoneShift);
+        final int sourceCount = glassDrawable.probeSources();
+        contentSearchNote = "siblingWalk " + glassDrawable.sourcesNote();
         headerStatus = "visible toolbar=[" + toolbarTop + "," + toolbarBottom + "]"
-                + " content=" + (content == null ? "none"
-                        : content.getClass().getName())
+                + " sources=" + sourceCount
                 + " chips=" + chipsNote
-                + " backdropFailed=" + glassDrawable.isBackdropFailed()
-                + " search=" + contentSearchNote;
+                + " backdropFailed=" + glassDrawable.isBackdropFailed();
 
-        final int signature = drawSignature(content, toolbarTop, toolbarBottom);
+        final int signature = drawSignature(null, toolbarTop, toolbarBottom);
         if (signature != lastDrawSignature) {
             lastDrawSignature = signature;
             toolbar.invalidate();
@@ -614,59 +666,6 @@ public final class YouTubeGlassExtras {
         return signature;
     }
 
-    /**
-     * The big scrolling list of the browse page. YouTube's list class
-     * is obfuscated, so match by superclass name, not simple name
-     * (matching the simple name found nothing on device in 1.0.1).
-     */
-    @Nullable
-    private static View findContent(View root, View toolbar) {
-        View[] best = {null};
-        long[] bestArea = {0};
-        int[] candidates = {0};
-        findContent(root, root, toolbar, 0, best, bestArea, candidates);
-        contentSearchNote = "candidates=" + candidates[0]
-                + (best[0] == null ? " none"
-                        : " best=" + best[0].getClass().getName());
-        return best[0];
-    }
-
-    private static boolean isScrollingList(View view) {
-        for (Class<?> type = view.getClass(); type != null; type = type.getSuperclass()) {
-            final String name = type.getName();
-            if (name.equals("androidx.recyclerview.widget.RecyclerView")
-                    || name.endsWith("ScrollView")
-                    || name.endsWith("ListView")) {
-                return true;
-            }
-            if (name.equals("android.view.View")) return false;
-        }
-        return false;
-    }
-
-    private static void findContent(View root, View view, View toolbar,
-            int depth, View[] best, long[] bestArea, int[] candidates) {
-        if (depth > 20 || view == toolbar || view == containerRef.get()) {
-            return;
-        }
-        if (view.isShown() && view.getWidth() >= root.getWidth() * 4 / 5
-                && view.getHeight() >= root.getHeight() / 4
-                && isScrollingList(view)) {
-            candidates[0]++;
-            final long area = (long) view.getWidth() * view.getHeight();
-            if (area > bestArea[0]) {
-                bestArea[0] = area;
-                best[0] = view;
-            }
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0; i < group.getChildCount(); i++) {
-                findContent(root, group.getChildAt(i), toolbar,
-                        depth + 1, best, bestArea, candidates);
-            }
-        }
-    }
-
     private static void clearBackground(View view) {
         if (!clearedBackgrounds.containsKey(view)) {
             clearedBackgrounds.put(view, view.getBackground());
@@ -742,16 +741,10 @@ public final class YouTubeGlassExtras {
                 && target.getBackground() == glassDrawable) {
             target.setBackground(glassOriginalBackground);
         }
-        if (glassDrawable != null) {
-            glassDrawable.setSource(null);
-        }
         View chipsTarget = chipsTargetRef.get();
         if (chipsTarget != null && chipsDrawable != null
                 && chipsTarget.getBackground() == chipsDrawable) {
             chipsTarget.setBackground(chipsOriginalBackground);
-        }
-        if (chipsDrawable != null) {
-            chipsDrawable.setSource(null);
         }
         chipsTargetRef = new WeakReference<>(null);
         restoreShiftedContent();
@@ -876,10 +869,19 @@ public final class YouTubeGlassExtras {
         }
         out.append("chips=").append(chipsNote)
                 .append(" tintAlphaLight=72/48 tintAlphaDark=95/72")
-                .append(" blurFloorDp=18 offsetBackdrop=true\n");
-        out.append("chips=").append(chipsNote)
-                .append(" tintAlphaLight=72/48 tintAlphaDark=95/72")
-                .append(" blurFloorDp=18 offsetBackdrop=true\n");
+                .append(" blurFloorDp=18 siblingWalkBackdrop=true\n");
+        if (glassDrawable != null) {
+            out.append("headerSources=").append(glassDrawable.sourcesNote())
+                    .append(" shiftY=").append(glassDrawable.shiftY())
+                    .append(" blurDp=").append(Math.max(18,
+                            Settings.NAVIGATION_BAR_GLASS_BLUR.get()))
+                    .append('\n');
+        }
+        if (chipsDrawable != null) {
+            chipsDrawable.probeSources();
+            out.append("chipsSources=").append(chipsDrawable.sourcesNote())
+                    .append('\n');
+        }
         View shifted = shiftedRef.get();
         out.append("shiftedContent=").append(shifted == null ? "none"
                 : shifted.getClass().getName()).append('\n');
