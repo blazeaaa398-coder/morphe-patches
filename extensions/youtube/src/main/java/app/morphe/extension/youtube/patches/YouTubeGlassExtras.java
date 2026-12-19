@@ -7,7 +7,9 @@
 
 package app.morphe.extension.youtube.patches;
 
+import android.app.Activity;
 import android.content.ContentUris;
+import android.content.ContextWrapper;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.pm.PackageInfo;
@@ -124,6 +126,9 @@ public final class YouTubeGlassExtras {
 
     /** Last header state, for the diagnostic dump. No personal content. */
     private static String headerStatus = "not installed";
+    private static boolean statusBarSaved;
+    private static int statusBarOriginalColor;
+    private static int statusBarOriginalFlags;
     private static int lastDrawSignature;
 
     private static long lastDumpAt;
@@ -164,8 +169,15 @@ public final class YouTubeGlassExtras {
      * drawn as children above this background, stay sharp.
      */
     private static final class GlassHeaderDrawable extends Drawable {
-        static final int FROST_ALPHA_LIGHT = 160;
-        static final int FROST_ALPHA_DARK = 170;
+        static final int FROST_ALPHA_LIGHT = 165;
+        static final int FROST_ALPHA_DARK = 185;
+
+        /** Milky in light theme, lifted smoky in dark (never pure black). */
+        static int frostColor() {
+            return Utils.isDarkModeEnabled()
+                    ? Color.argb(FROST_ALPHA_DARK, 32, 32, 36)
+                    : Color.argb(FROST_ALPHA_LIGHT, 242, 242, 246);
+        }
 
         private final Paint frostPaint = new Paint();
         private WeakReference<View> targetRef = new WeakReference<>(null);
@@ -182,10 +194,7 @@ public final class YouTubeGlassExtras {
         public void draw(Canvas canvas) {
             final Rect bounds = getBounds();
             if (bounds.width() <= 0 || bounds.height() <= 0) return;
-            final int background = ThemeUtils.getAppBackgroundColor();
-            frostPaint.setColor(Color.argb(frostAlpha(),
-                    Color.red(background), Color.green(background),
-                    Color.blue(background)));
+            frostPaint.setColor(frostColor());
             canvas.drawRect(bounds, frostPaint);
         }
 
@@ -299,6 +308,7 @@ public final class YouTubeGlassExtras {
             return;
         }
 
+        applyStatusBarFrost(root);
         // No feed search and no layout shift: the backdrop samples
         // the views behind the toolbar (sibling walk, like the bottom
         // bar) at their real offset. Shifting caused ghost text.
@@ -521,7 +531,60 @@ public final class YouTubeGlassExtras {
         shiftZoneHeight = 0;
     }
 
+    /**
+     * Status bar area matches the frost panel, so no white strip is
+     * left at the very top in dark mode. Original colour/flags are
+     * restored when the frost hides.
+     */
+    private static void applyStatusBarFrost(View root) {
+        try {
+            Context context = root.getContext();
+            while (context instanceof ContextWrapper wrapper
+                    && !(context instanceof Activity)) {
+                context = wrapper.getBaseContext();
+            }
+            if (!(context instanceof Activity activity)) return;
+            android.view.Window window = activity.getWindow();
+            View decor = window.getDecorView();
+            if (!statusBarSaved) {
+                statusBarSaved = true;
+                statusBarOriginalColor = window.getStatusBarColor();
+                statusBarOriginalFlags = decor.getSystemUiVisibility();
+            }
+            final int frost = GlassHeaderDrawable.frostColor();
+            window.setStatusBarColor(Color.rgb(
+                    Color.red(frost), Color.green(frost), Color.blue(frost)));
+            int flags = decor.getSystemUiVisibility();
+            if (Utils.isDarkModeEnabled()) {
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            } else {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        } catch (Exception ignored) {
+            // Status bar tint is cosmetic; never break the header.
+        }
+    }
+
+    private static void restoreStatusBar(View root) {
+        if (!statusBarSaved || root == null) return;
+        try {
+            Context context = root.getContext();
+            while (context instanceof ContextWrapper wrapper
+                    && !(context instanceof Activity)) {
+                context = wrapper.getBaseContext();
+            }
+            if (!(context instanceof Activity activity)) return;
+            activity.getWindow().setStatusBarColor(statusBarOriginalColor);
+            activity.getWindow().getDecorView()
+                    .setSystemUiVisibility(statusBarOriginalFlags);
+        } catch (Exception ignored) {
+        }
+        statusBarSaved = false;
+    }
+
     private static void hideGlassHeader() {
+        restoreStatusBar(glassRootRef.get());
         View target = glassTargetRef.get();
         if (target != null && glassDrawable != null
                 && target.getBackground() == glassDrawable) {
