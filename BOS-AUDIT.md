@@ -1,5 +1,29 @@
 # BOS fork audit
 
+## BOS v2.7.1 — merge upstream MorpheApp v2.7.0 (2026-12-23)
+- Upstream v2.6.0 -> v2.7.0 audited before merge: no new trackers,
+  analytics, permissions, native blobs, exec/classloader code or
+  clipboard/token/location access. No .github workflow changes.
+  Gradle: org.json + morphe-patches-library dev bump only.
+- New network features are user-configured and off by default:
+  Ask Music AI chat, AI lyrics (user API token, OpenRouter default
+  endpoint), share-links lookups (Spotify/Deezer/Apple/ListenBrainz),
+  ListenBrainz metadata (only with scrobbling on), settings
+  auto-export (only after the user picks a folder; export can include
+  sensitive settings such as API tokens). Spoof video streams now
+  fetches current Edge/WebView version numbers from
+  edgeupdates.microsoft.com / versionhistory.googleapis.com when a
+  web client is used (cached; version lookup only).
+- BOS privacy defaults preserved in conflicts (lyrics, RYD,
+  post-translate, cast menu, watch-history domain check stay off).
+  New Ask Music, Gemini Android Auto and Share links patches are
+  default = false in this fork (AI/third-party opt-in), matching the
+  existing privacy-defaults rule.
+- YouTube glass navigation bar/miniplayer and stock top header kept;
+  upstream navigation changes (Downloads/History buttons, hide
+  account picture/settings button) merged under the glass code.
+  Not device-tested.
+
 - Discord Rich Presence is NOT selected by default in this fork. It sends
   playing video/song metadata to Discord, so enabling it is a conscious choice.
 - SponsorBlock and DeArrow contact their own servers when enabled. Keep them
