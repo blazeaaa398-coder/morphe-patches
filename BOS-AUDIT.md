@@ -1,5 +1,33 @@
 # BOS fork audit
 
+## BOS v2.8.1 — merge upstream MorpheApp v2.8.0, no Morphe token API (2026-12-25)
+- Upstream v2.7.0 -> v2.8.0 audited before merge (229 commits): YouTube /
+  YouTube Music / Reddit fixes, Liquid glass (master setting default FALSE),
+  MicroG support now targets Morphe MicroG 8.0 (app.morphe.android.gms),
+  PoToken provider patch removed upstream. No new Android permissions in
+  added lines; build changes are test dependencies/fixtures and version.
+- NO Morphe token API in this fork: upstream API stream-spoofing mode, the
+  official-patches statement and its injection hook are removed, the API
+  entry is removed from the YouTube/Music setting arrays, and AboutRoutes
+  never contacts api.morphe.software (static About fallback; version check
+  uses GitHub raw only). The private token API is for official Morphe
+  patches only. Defaults: YouTube MicroG stream spoofing = LOCAL on-device
+  token, YouTube Music = DISABLED with 'Spoof video streams' setting on by
+  default for Music only (off for YouTube), because local tokens do not
+  work in Music. Existing saved settings are not rewritten except by the
+  upstream migration logic.
+- BOS privacy defaults preserved in conflicts: MicroG support patch
+  default = false, remote auth off, MicroG update check opt-in (GitHub),
+  spoof player-JS quack off, Ask Music / Casting / Discord RPC + animated
+  artwork / lyrics AI off or empty, smart loudness off. New Reddit
+  hide-pinned/logo and Restore old YouTube font settings default FALSE.
+- YouTube glass navigation bar/miniplayer, Telegram-style glass option and
+  stock top header kept; upstream Liquid glass is an additional opt-in
+  (master FALSE) and does not change the approved look by default.
+- Not device-tested. Candidate bundle only until device pass; keep old
+  MicroG (app.revanced.android.gms) installed beside MicroG 8.0 until all
+  patched apps are re-patched and verified.
+
 ## BOS v2.7.1 — merge upstream MorpheApp v2.7.0 (2026-12-23)
 - Upstream v2.6.0 -> v2.7.0 audited before merge: no new trackers,
   analytics, permissions, native blobs, exec/classloader code or

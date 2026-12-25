@@ -133,7 +133,6 @@ val soundProofPatch = patch(
                             NonInteractivePreference(
                                 key = "morphe_music_soundproof_about",
                                 titleKey = null,
-                                summaryKey = "morphe_music_soundproof_about_summary",
                                 tag = ABOUT_PREFERENCE,
                                 selectable = true
                             )
