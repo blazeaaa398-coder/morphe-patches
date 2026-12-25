@@ -38,7 +38,10 @@ class AboutRoutes {
             new MorpheAboutPreference.WebLink("Website", "https://morphe.software")
     );
 
-    private static final String API_URL = "https://api.morphe.software/v2";
+    // BOS fork: Morphe API base URL removed; fetch() returns null for it,
+    // so About links/people use the static fallback and no Morphe API
+    // host is contacted (or even present) in fork builds.
+    private static final String API_URL = "";
     private static final Route.CompiledRoute API_ROUTE_ABOUT = new Route(Route.Method.GET, "/about").compile();
     private static final Route.CompiledRoute API_ROUTE_PEOPLE = new Route(Route.Method.GET, "/people").compile();
 
@@ -70,7 +73,7 @@ class AboutRoutes {
      */
     @Nullable
     private static <T> T fetch(String what, String url, Route.CompiledRoute route, Parser<T> parser) {
-        // BOS fork: never contact the Morphe API (api.morphe.software) from
+        // BOS fork: never contact the Morphe API from
         // a fork build. About links/people fall back to the static content;
         // the patches-version check uses GitHub raw content only.
         if (API_URL.equals(url)) return null;
