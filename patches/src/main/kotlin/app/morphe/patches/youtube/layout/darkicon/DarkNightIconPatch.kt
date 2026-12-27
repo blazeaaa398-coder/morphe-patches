@@ -103,13 +103,13 @@ val youTubeDarkNightIconPatch = patch(
     execute {
         val icons = linkedSetOf<Pair<String, String>>()
         resourceXml("AndroidManifest.xml").use { manifest ->
-            val elements = manifest.getElementsByTagName("*")
-            for (i in 0 until elements.length) {
-                val element = elements.item(i) as org.w3c.dom.Element
-                for (attr in listOf("android:icon", "android:roundIcon")) {
-                    val value = element.getAttribute(attr)
-                    val match = Regex("@(mipmap|drawable)/(.+)").matchEntire(value)
-                    if (match != null) icons.add(match.groupValues[1] to match.groupValues[2])
+            for (tag in listOf("application", "activity", "activity-alias")) {
+                for (element in manifest.elements(tag)) {
+                    for (attr in listOf("android:icon", "android:roundIcon")) {
+                        val value = element.attribute(attr).orEmpty()
+                        val match = Regex("@(mipmap|drawable)/(.+)").matchEntire(value)
+                        if (match != null) icons.add(match.groupValues[1] to match.groupValues[2])
+                    }
                 }
             }
         }
