@@ -128,3 +128,7 @@ permissions or trackers added. Local rendering and one local text file only.
   (classes, id names, bounds, alphas, paddings, backgrounds), glass and
   Telegram state, theme, app version. View text/content descriptions are
   never read, so no video titles, history or account data.
+
+
+## BOS v2.8.2 — YouTube dark night app icon (2026-12-27)
+- New default-on resource patch: red play at original size/colour on Brave/Phone dark gradient filling the whole icon to the mask edges, white triangle/background fade to transparent so gradient shows through, HQ supersampling, legacy night PNG gradient to edges, no monochrome night layer. Day icon untouched. Cosmetic only: no hosts, permissions, trackers or data collection. Not device-tested.
