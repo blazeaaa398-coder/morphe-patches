@@ -153,7 +153,6 @@ val mapsDarkNightIconPatch = patch(
                 "android:startColor=\"#ff383838\" android:centerColor=\"#ff262626\" " +
                 "android:centerY=\"0.5\" android:endColor=\"#ff141414\" />\n</shape>\n"
             resourceFile("res/drawable-night/bos_maps_icon_background_night.xml").apply { parentFile.mkdirs(); writeText(gradientXml) }
-            resourceFile("res/drawable/bos_maps_icon_background_night.xml").apply { parentFile.mkdirs(); writeText(gradientXml) }
             var done = 0
             for ((type, name) in icons) {
                 val adaptivePaths = listDecodableFiles("res/$type*/$name.xml")
@@ -220,29 +219,14 @@ val mapsDarkNightIconPatch = patch(
                 for (path in adaptivePaths) {
                     val dir = path.removePrefix("res/").substringBefore("/")
                     if (dir.contains("anydpi")) {
-                        nightDirs.add(type + "-night-" + dir.removePrefix("$type-"))
+                        val nd = type + "-night-" + dir.removePrefix("$type-")
+                        nightDirs.add(if (nd.endsWith("anydpi")) nd + "-v26" else nd)
                     }
                 }
                 if (nightDirs.isEmpty()) nightDirs.add("$type-night-anydpi-v26")
                 for (dir in nightDirs) {
                     resourceFile("res/$dir/$name.xml")
                         .apply { parentFile.mkdirs(); writeText(nightIcon) }
-                }
-                val bgRef = Regex(
-                    "<background\\b[^>]*android:drawable=\"@(mipmap|drawable)/([^\"]+)\"",
-                ).find(sourceText)
-                if (bgRef != null) {
-                    resourceFile("res/${bgRef.groupValues[1]}-night/${bgRef.groupValues[2]}.xml")
-                        .apply { parentFile.mkdirs(); writeText(gradientXml) }
-                }
-                val bgColor = Regex(
-                    "<background\\b[^>]*android:drawable=\"@color/([^\"]+)\"",
-                ).find(sourceText)
-                if (bgColor != null) {
-                    val valuesXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>" +
-                        "<color name=\"" + bgColor.groupValues[1] + "\">#ff262626</color></resources>\n"
-                    resourceFile("res/values-night/bos_maps_icon_background.xml")
-                        .apply { parentFile.mkdirs(); writeText(valuesXml) }
                 }
                 done++
             }
