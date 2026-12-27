@@ -132,3 +132,13 @@ permissions or trackers added. Local rendering and one local text file only.
 
 ## BOS v2.8.2 — YouTube dark night app icon (2026-12-27)
 - New default-on resource patch: red play at original size/colour on Brave/Phone dark gradient filling the whole icon to the mask edges, white triangle/background fade to transparent so gradient shows through, HQ supersampling, legacy night PNG gradient to edges, no monochrome night layer. Day icon untouched. Cosmetic only: no hosts, permissions, trackers or data collection. Not device-tested.
+
+## BOS v2.8.3 — YouTube night icon triangle gradient (2026-12-27)
+Device verdict on BOS 1.0.67: dark gradient background correct, white
+triangle stayed white. Fix: flood fill separates outer baked white
+background (transparent, gradient layer fills mask) from the triangle
+inside the red play; triangle pixels get the Brave gradient baked in
+by canvas height, opaque, like Brave lion gaps. HQ supersampling 4x,
+smooth triangle/play edges. Vector foreground fallback recolours white
+fills to the gradient mid tone. Day untouched. Cosmetic only, not
+device-tested.

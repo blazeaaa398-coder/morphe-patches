@@ -56,35 +56,87 @@ private fun bosResize(src: BosPng, w: Int, h: Int): BosPng {
     return BosPng(w, h, out)
 }
 
+private fun bosWhiteWeight(c: Int): Double {
+    val r = (c shr 16) and 0xff
+    val g = (c shr 8) and 0xff
+    val b = c and 0xff
+    val lo = minOf(r, g, b)
+    val sat = maxOf(r, g, b) - lo
+    var wgt = ((lo - 130) / 60.0).coerceIn(0.0, 1.0) *
+        (1 - (sat / 60.0).coerceIn(0.0, 1.0))
+    wgt = wgt * wgt * (3 - 2 * wgt)
+    return wgt
+}
+
 private fun bosNightPlay(src: BosPng, canvas: Int, insetX: Double, insetY: Double): BosPng {
-    val up = bosResize(src, src.width * 2, src.height * 2)
-    val px = up.argb.copyOf()
-    for (i in px.indices) {
-        val c = px[i]
-        val a = c ushr 24
-        if (a == 0) continue
-        val r = (c shr 16) and 0xff
-        val g = (c shr 8) and 0xff
-        val b = c and 0xff
-        val lo = minOf(r, g, b)
-        val hi = maxOf(r, g, b)
-        val sat = hi - lo
-        var wgt = ((lo - 130) / 60.0).coerceIn(0.0, 1.0) *
-            (1 - (sat / 60.0).coerceIn(0.0, 1.0))
-        wgt = wgt * wgt * (3 - 2 * wgt)
-        if (wgt <= 0.0) continue
-        val na = (a * (1 - wgt)).toInt().coerceIn(0, 255)
-        px[i] = (na shl 24) or (c and 0xffffff)
-    }
-    val processed = BosPng(up.width, up.height, px)
+    // HQ supersampling 4x, smooth edges like the Brave icon.
+    val up = bosResize(src, src.width * 4, src.height * 4)
     val placedW = maxOf(1, (canvas * (1 - 2 * insetX)).toInt())
     val placedH = maxOf(1, (canvas * (1 - 2 * insetY)).toInt())
-    val scaled = bosResize(processed, placedW, placedH)
+    val scaled = bosResize(up, placedW, placedH)
     val out = IntArray(canvas * canvas) { 0 }
     val ox = (canvas - placedW) / 2
     val oy = (canvas - placedH) / 2
     for (y in 0 until placedH) for (x in 0 until placedW) {
         out[(oy + y) * canvas + ox + x] = scaled.argb[y * placedW + x]
+    }
+    // Flood fill from the border through transparent / near-white pixels:
+    // that is the outer baked white background -> transparent, so the
+    // gradient background layer fills the whole mask (no square/frame).
+    // Near-white pixels NOT reached are the play triangle inside the red
+    // shape: bake the Brave gradient into them by canvas height, opaque,
+    // exactly like the Brave lion gaps / Maps pin centre. Transparency
+    // alone left the triangle white on the device (BOS 1.0.67 verdict).
+    val outer = BooleanArray(canvas * canvas)
+    val stack = ArrayDeque<Int>()
+    fun passable(i: Int): Boolean {
+        val c = out[i]
+        return (c ushr 24) < 128 || bosWhiteWeight(c) > 0.5
+    }
+    for (x in 0 until canvas) {
+        for (i in intArrayOf(x, (canvas - 1) * canvas + x)) {
+            if (!outer[i] && passable(i)) { outer[i] = true; stack.addLast(i) }
+        }
+    }
+    for (y in 0 until canvas) {
+        for (i in intArrayOf(y * canvas, y * canvas + canvas - 1)) {
+            if (!outer[i] && passable(i)) { outer[i] = true; stack.addLast(i) }
+        }
+    }
+    while (stack.isNotEmpty()) {
+        val i = stack.removeLast()
+        val x = i % canvas
+        val y = i / canvas
+        val neighbours = intArrayOf(
+            if (x > 0) i - 1 else -1, if (x < canvas - 1) i + 1 else -1,
+            if (y > 0) i - canvas else -1, if (y < canvas - 1) i + canvas else -1,
+        )
+        for (n in neighbours) {
+            if (n >= 0 && !outer[n] && passable(n)) {
+                outer[n] = true
+                stack.addLast(n)
+            }
+        }
+    }
+    for (y in 0 until canvas) for (x in 0 until canvas) {
+        val i = y * canvas + x
+        val c = out[i]
+        val a = c ushr 24
+        if (a == 0) continue
+        val wgt = bosWhiteWeight(c)
+        if (wgt <= 0.0) continue
+        if (outer[i]) {
+            val na = (a * (1 - wgt)).toInt().coerceIn(0, 255)
+            out[i] = (na shl 24) or (c and 0xffffff)
+        } else {
+            val grad = bosGradientColor(y.toDouble() / canvas)
+            fun mix(fg: Int, bgc: Int) =
+                (fg * (1 - wgt) + bgc * wgt).toInt().coerceIn(0, 255)
+            out[i] = (a shl 24) or
+                (mix((c shr 16) and 0xff, (grad shr 16) and 0xff) shl 16) or
+                (mix((c shr 8) and 0xff, (grad shr 8) and 0xff) shl 8) or
+                mix(c and 0xff, grad and 0xff)
+        }
     }
     return BosPng(canvas, canvas, out)
 }
@@ -212,6 +264,36 @@ val youTubeDarkNightIconPatch = patch(
                     }
                 } catch (ignored: Exception) {
                     // Cosmetic: fall back to copied foreground on gradient.
+                }
+                if (!foreground.contains("bos_yt_play_night")) {
+                    // Vector foreground fallback: white triangle fills
+                    // become the dark gradient mid tone instead of
+                    // staying white on the dark background.
+                    val fgRef2 = Regex(
+                        "android:drawable=\"@(mipmap|drawable)/([^\"]+)\"",
+                    ).find(foreground)
+                    if (fgRef2 != null) {
+                        try {
+                            val paths = listDecodableFiles(
+                                "res/${fgRef2.groupValues[1]}*/${fgRef2.groupValues[2]}.xml",
+                            ).filter { !it.contains("-night") }
+                            for (path in paths) {
+                                val xml = resourceFile(path).readText()
+                                if (!xml.contains("<vector")) continue
+                                val recoloured = xml
+                                    .replace("#ffffff", "#262626", ignoreCase = true)
+                                    .replace("#fff\"", "#262626\"", ignoreCase = true)
+                                    .replace("@android:color/white", "#262626")
+                                if (recoloured != xml) {
+                                    resourceFile(
+                                        "res/${fgRef2.groupValues[1]}-night/${fgRef2.groupValues[2]}.xml",
+                                    ).apply { parentFile.mkdirs(); writeText(recoloured) }
+                                }
+                                break
+                            }
+                        } catch (ignored: Exception) {
+                        }
+                    }
                 }
                 val nightIcon =
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
