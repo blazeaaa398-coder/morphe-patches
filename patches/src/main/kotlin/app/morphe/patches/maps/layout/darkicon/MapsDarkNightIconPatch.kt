@@ -201,11 +201,8 @@ val mapsDarkNightIconPatch = patch(
                                 val play = bosNightPin(best, size, insetX, insetY)
                                 resourceFile("res/drawable-night-$density/bos_maps_pin_night.png")
                                     .apply { parentFile.mkdirs(); writeBytes(play.encodeRgba()) }
-                                resourceFile("res/$type-night-$density/$name.png")
-                                    .apply {
-                                        parentFile.mkdirs()
-                                        writeBytes(bosNightLegacy(play, size).encodeRgba())
-                                    }
+                                // No legacy night PNG: ColorOS picks/caches it over
+                                // the adaptive icon and day/night switch lags.
                             }
                             foreground =
                                 "<foreground android:drawable=\"@drawable/bos_maps_pin_night\" />"
@@ -214,13 +211,16 @@ val mapsDarkNightIconPatch = patch(
                 } catch (ignored: Exception) {
                     // Cosmetic: fall back to copied foreground on gradient.
                 }
+                val monochrome = if (foreground.contains("bos_maps_pin_night"))
+                    "    <monochrome android:drawable=\"@drawable/bos_maps_pin_night\" />\n" else ""
                 val nightIcon =
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                         "<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
                         "    <background android:drawable=\"@drawable/bos_maps_icon_background_night\" />\n" +
-                        "    " + foreground + "\n" +
+                        "    " + foreground + "\n" + monochrome +
                         "</adaptive-icon>\n"
                 val nightDirs = linkedSetOf(
+                    if (type == "mipmap") "mipmap-night-anydpi-v26" else "drawable-night-anydpi-v26",
                     if (type == "mipmap") "mipmap-night-anydpi" else "drawable-night-anydpi",
                 )
                 for (path in adaptivePaths) {
