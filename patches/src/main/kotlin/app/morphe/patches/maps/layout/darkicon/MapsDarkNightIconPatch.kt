@@ -153,6 +153,7 @@ val mapsDarkNightIconPatch = patch(
                 "android:startColor=\"#ff383838\" android:centerColor=\"#ff262626\" " +
                 "android:centerY=\"0.5\" android:endColor=\"#ff141414\" />\n</shape>\n"
             resourceFile("res/drawable-night/bos_maps_icon_background_night.xml").apply { parentFile.mkdirs(); writeText(gradientXml) }
+            resourceFile("res/drawable/bos_maps_icon_background_night.xml").apply { parentFile.mkdirs(); writeText(gradientXml) }
             var done = 0
             for ((type, name) in icons) {
                 val adaptivePaths = listDecodableFiles("res/$type*/$name.xml")
@@ -197,38 +198,36 @@ val mapsDarkNightIconPatch = patch(
                             }
                         }
                         if (best != null) {
+                            // Brave-proven structure: night copies under the
+                            // stock foreground's own name/type, foreground
+                            // element verbatim. No night-only IDs, no legacy
+                            // PNG under the icon name (ColorOS cache lag).
+                            val fgType = fgRef.groupValues[1]
                             for ((density, size) in densities) {
-                                val play = bosNightPin(best, size, insetX, insetY)
-                                resourceFile("res/drawable-night-$density/bos_maps_pin_night.png")
+                                val play = bosNightPin(best, size, 0.0, 0.0)
+                                resourceFile("res/$fgType-night-$density/$fgName.png")
                                     .apply { parentFile.mkdirs(); writeBytes(play.encodeRgba()) }
-                                // No legacy night PNG: ColorOS picks/caches it over
-                                // the adaptive icon and day/night switch lags.
                             }
-                            foreground =
-                                "<foreground android:drawable=\"@drawable/bos_maps_pin_night\" />"
                         }
                     }
                 } catch (ignored: Exception) {
                     // Cosmetic: fall back to copied foreground on gradient.
                 }
-                val monochrome = if (foreground.contains("bos_maps_pin_night"))
-                    "    <monochrome android:drawable=\"@drawable/bos_maps_pin_night\" />\n" else ""
+                val monochrome = layer("monochrome")?.let { "    $it\n" } ?: ""
                 val nightIcon =
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                         "<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
                         "    <background android:drawable=\"@drawable/bos_maps_icon_background_night\" />\n" +
                         "    " + foreground + "\n" + monochrome +
                         "</adaptive-icon>\n"
-                val nightDirs = linkedSetOf(
-                    if (type == "mipmap") "mipmap-night-anydpi-v26" else "drawable-night-anydpi-v26",
-                    if (type == "mipmap") "mipmap-night-anydpi" else "drawable-night-anydpi",
-                )
+                val nightDirs = linkedSetOf<String>()
                 for (path in adaptivePaths) {
                     val dir = path.removePrefix("res/").substringBefore("/")
                     if (dir.contains("anydpi")) {
                         nightDirs.add(type + "-night-" + dir.removePrefix("$type-"))
                     }
                 }
+                if (nightDirs.isEmpty()) nightDirs.add("$type-night-anydpi-v26")
                 for (dir in nightDirs) {
                     resourceFile("res/$dir/$name.xml")
                         .apply { parentFile.mkdirs(); writeText(nightIcon) }
@@ -239,6 +238,15 @@ val mapsDarkNightIconPatch = patch(
                 if (bgRef != null) {
                     resourceFile("res/${bgRef.groupValues[1]}-night/${bgRef.groupValues[2]}.xml")
                         .apply { parentFile.mkdirs(); writeText(gradientXml) }
+                }
+                val bgColor = Regex(
+                    "<background\b[^>]*android:drawable=\"@color/([^\"]+)\"",
+                ).find(sourceText)
+                if (bgColor != null) {
+                    val valuesXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>" +
+                        "<color name=\"" + bgColor.groupValues[1] + "\">#ff262626</color></resources>\n"
+                    resourceFile("res/values-night/bos_maps_icon_background.xml")
+                        .apply { parentFile.mkdirs(); writeText(valuesXml) }
                 }
                 done++
             }
