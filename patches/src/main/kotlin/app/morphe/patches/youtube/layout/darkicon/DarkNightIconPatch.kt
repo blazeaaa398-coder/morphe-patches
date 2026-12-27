@@ -1,11 +1,13 @@
 package app.morphe.patches.youtube.layout.darkicon
 
-import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.listDecodableFiles
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
+import app.morphe.patcher.patch.resourceXml
 import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
-import java.io.File
 import javax.imageio.ImageIO
 
 /** Brave/Phone night gradient stops, by canvas height fraction. */
@@ -90,7 +92,7 @@ private fun bosNightLegacy(play: BufferedImage, canvas: Int): BufferedImage {
  * Cosmetic only: no network, permissions, trackers or data collection.
  */
 @Suppress("unused")
-val youTubeDarkNightIconPatch = resourcePatch(
+val youTubeDarkNightIconPatch = patch(
     name = "Dark night app icon",
     description = "In dark mode the launcher icon is the red play on a dark grey " +
         "gradient filling the whole icon, like the Phone icon; the white triangle " +
@@ -99,10 +101,8 @@ val youTubeDarkNightIconPatch = resourcePatch(
 ) {
     compatibleWith(COMPATIBILITY_YOUTUBE)
     execute {
-        decode("res/mipmap*", "res/drawable*")
-        val res = this["res"]
         val icons = linkedSetOf<Pair<String, String>>()
-        document("AndroidManifest.xml").use { manifest ->
+        resourceXml("AndroidManifest.xml").use { manifest ->
             val elements = manifest.getElementsByTagName("*")
             for (i in 0 until elements.length) {
                 val element = elements.item(i) as org.w3c.dom.Element
@@ -113,6 +113,8 @@ val youTubeDarkNightIconPatch = resourcePatch(
                 }
             }
         }
+        // Known YouTube launcher aliases also get the night variant.
+        for (n in listOf("ic_launcher", "ringo2_ic_launcher")) icons.add("mipmap" to n)
         if (icons.isNotEmpty()) {
             val densities = listOf(
                 "mdpi" to 108, "hdpi" to 162, "xhdpi" to 216,
@@ -124,21 +126,22 @@ val youTubeDarkNightIconPatch = resourcePatch(
                 "    <gradient android:type=\"linear\" android:angle=\"270\" " +
                 "android:startColor=\"#ff383838\" android:centerColor=\"#ff262626\" " +
                 "android:centerY=\"0.5\" android:endColor=\"#ff141414\" />\n</shape>\n"
-            File(res, "drawable-night").mkdirs()
-            File(res, "drawable-night/bos_yt_icon_background_night.xml").writeText(gradientXml)
+            resourceFile("res/drawable-night/bos_yt_icon_background_night.xml").apply { parentFile.mkdirs(); writeText(gradientXml) }
             var done = 0
             for ((type, name) in icons) {
-                val dirs = res.listFiles().orEmpty()
-                    .filter { it.isDirectory && (it.name == type || it.name.startsWith("$type-")) }
-                    .filter { !it.name.contains("-night") }
-                    .sortedByDescending { it.name.contains("anydpi") }
-                val source = dirs.map { File(it, "$name.xml") }
-                    .firstOrNull { it.isFile && it.readText().contains("<adaptive-icon") }
-                    ?: continue
-                val text = source.readText()
+                val adaptivePaths = listDecodableFiles("res/$type*/$name.xml")
+                    .filter { !it.contains("-night") }
+                var text: String? = null
+                for (path in adaptivePaths) {
+                    try {
+                        val t = resourceFile(path).readText()
+                        if (t.contains("<adaptive-icon")) { text = t; break }
+                    } catch (ignored: Exception) { }
+                }
+                val sourceText = text ?: continue
                 fun layer(tag: String): String? =
                     Regex("<$tag\\b[^>]*(?:/>|>.*?</$tag>)", RegexOption.DOT_MATCHES_ALL)
-                        .find(text)?.value
+                        .find(sourceText)?.value
                 var foreground = layer("foreground") ?: continue
                 fun inset(attr: String): Double {
                     val v = Regex("android:$attr=\"([0-9.]+)(%|dp)\"")
@@ -154,34 +157,30 @@ val youTubeDarkNightIconPatch = resourcePatch(
                         "android:drawable=\"@(mipmap|drawable)/([^\"]+)\"",
                     ).find(foreground)
                     if (fgRef != null) {
-                        val fgType = fgRef.groupValues[1]
                         val fgName = fgRef.groupValues[2]
-                        val fgDirs = res.listFiles().orEmpty()
-                            .filter {
-                                it.isDirectory && !it.name.contains("-night") &&
-                                    (it.name == fgType || it.name.startsWith("$fgType-") ||
-                                        it.name.startsWith("drawable-") ||
-                                        it.name.startsWith("mipmap-"))
-                            }
                         var best: BufferedImage? = null
-                        for (dir in fgDirs) {
-                            for (ext in listOf("png", "webp")) {
-                                val f = File(dir, "$fgName.$ext")
-                                if (f.isFile) {
-                                    val img = ImageIO.read(f)
+                        for (pattern in listOf(
+                            "res/mipmap*/$fgName.png", "res/drawable*/$fgName.png",
+                            "res/mipmap*/$fgName.webp", "res/drawable*/$fgName.webp",
+                        )) {
+                            for (path in listDecodableFiles(pattern)) {
+                                if (path.contains("-night")) continue
+                                try {
+                                    val img = ImageIO.read(resourceFile(path, false))
                                     if (img != null && (best == null || img.width > best.width)) best = img
-                                }
+                                } catch (ignored: Exception) { }
                             }
                         }
                         if (best != null) {
                             for ((density, size) in densities) {
                                 val play = bosNightPlay(best, size, insetX, insetY)
-                                File(res, "drawable-night-$density").mkdirs()
-                                File(res, "drawable-night-$density/bos_yt_play_night.png")
-                                    .writeBytes(bosEncode(play))
-                                File(res, "$type-night-$density").mkdirs()
-                                File(res, "$type-night-$density/$name.png")
-                                    .writeBytes(bosEncode(bosNightLegacy(play, size)))
+                                resourceFile("res/drawable-night-$density/bos_yt_play_night.png")
+                                    .apply { parentFile.mkdirs(); writeBytes(bosEncode(play)) }
+                                resourceFile("res/$type-night-$density/$name.png")
+                                    .apply {
+                                        parentFile.mkdirs()
+                                        writeBytes(bosEncode(bosNightLegacy(play, size)))
+                                    }
                             }
                             foreground =
                                 "<foreground android:drawable=\"@drawable/bos_yt_play_night\" />"
@@ -190,35 +189,36 @@ val youTubeDarkNightIconPatch = resourcePatch(
                 } catch (ignored: Exception) {
                     // Cosmetic: fall back to copied foreground on gradient.
                 }
-                val nightDir = if (type == "mipmap") "mipmap-night-anydpi" else "drawable-night-anydpi"
                 val nightIcon =
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                         "<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
                         "    <background android:drawable=\"@drawable/bos_yt_icon_background_night\" />\n" +
                         "    " + foreground + "\n" +
                         "</adaptive-icon>\n"
-                File(res, nightDir).mkdirs()
-                File(res, "$nightDir/$name.xml").writeText(nightIcon)
-                for (dir in dirs) {
-                    if (!dir.name.contains("anydpi")) continue
-                    val combo = type + "-night-" + dir.name.removePrefix("$type-")
-                    if (combo == nightDir) continue
-                    File(res, combo).mkdirs()
-                    File(res, "$combo/$name.xml").writeText(nightIcon)
+                val nightDirs = linkedSetOf(
+                    if (type == "mipmap") "mipmap-night-anydpi" else "drawable-night-anydpi",
+                )
+                for (path in adaptivePaths) {
+                    val dir = path.removePrefix("res/").substringBefore("/")
+                    if (dir.contains("anydpi")) {
+                        nightDirs.add(type + "-night-" + dir.removePrefix("$type-"))
+                    }
+                }
+                for (dir in nightDirs) {
+                    resourceFile("res/$dir/$name.xml")
+                        .apply { parentFile.mkdirs(); writeText(nightIcon) }
                 }
                 val bgRef = Regex(
                     "<background\\b[^>]*android:drawable=\"@(mipmap|drawable)/([^\"]+)\"",
-                ).find(text)
+                ).find(sourceText)
                 if (bgRef != null) {
-                    val bgType = bgRef.groupValues[1]
-                    val bgName = bgRef.groupValues[2]
-                    File(res, "$bgType-night").mkdirs()
-                    File(res, "$bgType-night/$bgName.xml").writeText(gradientXml)
+                    resourceFile("res/${bgRef.groupValues[1]}-night/${bgRef.groupValues[2]}.xml")
+                        .apply { parentFile.mkdirs(); writeText(gradientXml) }
                 }
                 done++
             }
             if (done == 0) {
-                File(res, "drawable-night/bos_yt_icon_background_night.xml").delete()
+                resourceFile("res/drawable-night/bos_yt_icon_background_night.xml").delete()
             }
         }
     }
