@@ -5,10 +5,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.patch.resourceXml
 import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
-import javax.imageio.ImageIO
 
 /** Brave/Phone night gradient stops, by canvas height fraction. */
 private fun bosGradientColor(frac: Double): Int {
@@ -18,71 +14,100 @@ private fun bosGradientColor(frac: Double): Int {
     return (0xff shl 24) or (v shl 16) or (v shl 8) or v
 }
 
-private fun bosResize(src: BufferedImage, w: Int, h: Int): BufferedImage {
-    val out = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
-    val g = out.createGraphics()
-    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-    g.drawImage(src, 0, 0, w, h, null)
-    g.dispose()
+private fun bosSample(src: BosPng, x: Double, y: Double): DoubleArray {
+    val x0 = kotlin.math.floor(x).toInt().coerceIn(0, src.width - 1)
+    val y0 = kotlin.math.floor(y).toInt().coerceIn(0, src.height - 1)
+    val x1 = minOf(x0 + 1, src.width - 1)
+    val y1 = minOf(y0 + 1, src.height - 1)
+    val tx = (x - x0).coerceIn(0.0, 1.0)
+    val ty = (y - y0).coerceIn(0.0, 1.0)
+    val out = DoubleArray(4)
+    val pts = arrayOf(
+        Triple(x0, y0, (1 - tx) * (1 - ty)), Triple(x1, y0, tx * (1 - ty)),
+        Triple(x0, y1, (1 - tx) * ty), Triple(x1, y1, tx * ty),
+    )
+    for ((px, py, wgt) in pts) {
+        val c = src.argb[py * src.width + px]
+        val a = (c ushr 24) / 255.0
+        out[0] += a * wgt
+        out[1] += ((c shr 16) and 0xff) * a * wgt
+        out[2] += ((c shr 8) and 0xff) * a * wgt
+        out[3] += (c and 0xff) * a * wgt
+    }
     return out
 }
 
-private fun bosEncode(img: BufferedImage): ByteArray {
-    val baos = ByteArrayOutputStream()
-    ImageIO.write(img, "png", baos)
-    return baos.toByteArray()
+private fun bosResize(src: BosPng, w: Int, h: Int): BosPng {
+    val out = IntArray(w * h)
+    val kx = maxOf(1, minOf(4, src.width / maxOf(1, w)))
+    val ky = maxOf(1, minOf(4, src.height / maxOf(1, h)))
+    for (y in 0 until h) for (x in 0 until w) {
+        val acc = DoubleArray(4)
+        for (sy in 0 until ky) for (sx in 0 until kx) {
+            val px = (x + (sx + 0.5) / kx) * src.width / w - 0.5
+            val py = (y + (sy + 0.5) / ky) * src.height / h - 0.5
+            val smp = bosSample(src, px, py)
+            for (i in 0..3) acc[i] += smp[i] / (kx * ky)
+        }
+        val a = acc[0].coerceIn(0.0, 1.0)
+        fun ch(i: Int) = if (a <= 0.001) 0 else (acc[i] / a).toInt().coerceIn(0, 255)
+        out[y * w + x] = ((a * 255).toInt() shl 24) or (ch(1) shl 16) or (ch(2) shl 8) or ch(3)
+    }
+    return BosPng(w, h, out)
 }
 
-/**
- * Transparent red play only, HQ supersampled: near-white (baked white
- * background and the white triangle) fades to transparent so the
- * Brave/Phone gradient background shows through everywhere behind the
- * red play, filling the whole icon to the mask edges with no frame or
- * inner square. Red play keeps original size and colour.
- */
-private fun bosNightPlay(src: BufferedImage, canvas: Int, insetX: Double, insetY: Double): BufferedImage {
+private fun bosNightPlay(src: BosPng, canvas: Int, insetX: Double, insetY: Double): BosPng {
     val up = bosResize(src, src.width * 2, src.height * 2)
-    for (y in 0 until up.height) {
-        for (x in 0 until up.width) {
-            val c = up.getRGB(x, y)
-            val a = c ushr 24
-            if (a == 0) continue
-            val r = (c shr 16) and 0xff
-            val g = (c shr 8) and 0xff
-            val b = c and 0xff
-            val lo = minOf(r, g, b)
-            val hi = maxOf(r, g, b)
-            val sat = hi - lo
-            var wgt = ((lo - 130) / 60.0).coerceIn(0.0, 1.0) *
-                (1 - (sat / 60.0).coerceIn(0.0, 1.0))
-            wgt = wgt * wgt * (3 - 2 * wgt)
-            if (wgt <= 0.0) continue
-            val na = (a * (1 - wgt)).toInt().coerceIn(0, 255)
-            up.setRGB(x, y, (na shl 24) or (c and 0xffffff))
-        }
+    val px = up.argb.copyOf()
+    for (i in px.indices) {
+        val c = px[i]
+        val a = c ushr 24
+        if (a == 0) continue
+        val r = (c shr 16) and 0xff
+        val g = (c shr 8) and 0xff
+        val b = c and 0xff
+        val lo = minOf(r, g, b)
+        val hi = maxOf(r, g, b)
+        val sat = hi - lo
+        var wgt = ((lo - 130) / 60.0).coerceIn(0.0, 1.0) *
+            (1 - (sat / 60.0).coerceIn(0.0, 1.0))
+        wgt = wgt * wgt * (3 - 2 * wgt)
+        if (wgt <= 0.0) continue
+        val na = (a * (1 - wgt)).toInt().coerceIn(0, 255)
+        px[i] = (na shl 24) or (c and 0xffffff)
     }
+    val processed = BosPng(up.width, up.height, px)
     val placedW = maxOf(1, (canvas * (1 - 2 * insetX)).toInt())
     val placedH = maxOf(1, (canvas * (1 - 2 * insetY)).toInt())
-    val scaled = bosResize(up, placedW, placedH)
-    val out = BufferedImage(canvas, canvas, BufferedImage.TYPE_INT_ARGB)
-    val g = out.createGraphics()
-    g.drawImage(scaled, (canvas - placedW) / 2, (canvas - placedH) / 2, null)
-    g.dispose()
-    return out
+    val scaled = bosResize(processed, placedW, placedH)
+    val out = IntArray(canvas * canvas) { 0 }
+    val ox = (canvas - placedW) / 2
+    val oy = (canvas - placedH) / 2
+    for (y in 0 until placedH) for (x in 0 until placedW) {
+        out[(oy + y) * canvas + ox + x] = scaled.argb[y * placedW + x]
+    }
+    return BosPng(canvas, canvas, out)
 }
 
-private fun bosNightLegacy(play: BufferedImage, canvas: Int): BufferedImage {
-    val out = BufferedImage(canvas, canvas, BufferedImage.TYPE_INT_ARGB)
-    for (y in 0 until canvas) {
-        val c = bosGradientColor(y.toDouble() / canvas)
-        for (x in 0 until canvas) out.setRGB(x, y, c)
+private fun bosNightLegacy(play: BosPng, canvas: Int): BosPng {
+    val out = IntArray(canvas * canvas) {
+        bosGradientColor((it / canvas).toDouble() / canvas)
     }
-    val g = out.createGraphics()
-    g.drawImage(play, 0, 0, null)
-    g.dispose()
-    return out
+    for (y in 0 until minOf(canvas, play.height)) {
+        for (x in 0 until minOf(canvas, play.width)) {
+            val c = play.argb[y * play.width + x]
+            val a = (c ushr 24) / 255.0
+            if (a <= 0.001) continue
+            val bg = out[y * canvas + x]
+            fun mix(fg: Int, bgc: Int) =
+                (fg * a + bgc * (1 - a)).toInt().coerceIn(0, 255)
+            out[y * canvas + x] = (0xff shl 24) or
+                (mix((c shr 16) and 0xff, (bg shr 16) and 0xff) shl 16) or
+                (mix((c shr 8) and 0xff, (bg shr 8) and 0xff) shl 8) or
+                mix(c and 0xff, bg and 0xff)
+        }
+    }
+    return BosPng(canvas, canvas, out)
 }
 
 /**
@@ -158,15 +183,14 @@ val youTubeDarkNightIconPatch = patch(
                     ).find(foreground)
                     if (fgRef != null) {
                         val fgName = fgRef.groupValues[2]
-                        var best: BufferedImage? = null
+                        var best: BosPng? = null
                         for (pattern in listOf(
                             "res/mipmap*/$fgName.png", "res/drawable*/$fgName.png",
-                            "res/mipmap*/$fgName.webp", "res/drawable*/$fgName.webp",
                         )) {
                             for (path in listDecodableFiles(pattern)) {
                                 if (path.contains("-night")) continue
                                 try {
-                                    val img = ImageIO.read(resourceFile(path, false))
+                                    val img = BosPng.decode(resourceFile(path, false).readBytes())
                                     if (img != null && (best == null || img.width > best.width)) best = img
                                 } catch (ignored: Exception) { }
                             }
@@ -175,11 +199,11 @@ val youTubeDarkNightIconPatch = patch(
                             for ((density, size) in densities) {
                                 val play = bosNightPlay(best, size, insetX, insetY)
                                 resourceFile("res/drawable-night-$density/bos_yt_play_night.png")
-                                    .apply { parentFile.mkdirs(); writeBytes(bosEncode(play)) }
+                                    .apply { parentFile.mkdirs(); writeBytes(play.encodeRgba()) }
                                 resourceFile("res/$type-night-$density/$name.png")
                                     .apply {
                                         parentFile.mkdirs()
-                                        writeBytes(bosEncode(bosNightLegacy(play, size)))
+                                        writeBytes(bosNightLegacy(play, size).encodeRgba())
                                     }
                             }
                             foreground =
